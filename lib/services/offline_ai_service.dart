@@ -160,7 +160,7 @@ IMPORTANT: This is an offline AI analysis. For a more accurate diagnosis, connec
 4. Apply a thin layer of antibiotic ointment if available.
 5. Cover with a clean bandage or dressing.
 6. SEEK HELP: If the wound is deep, won't stop bleeding, or was caused by a rusty object.''';
-    } else if (label.contains('laseration')) {
+    } else if (label.contains('laceration') || label.contains('laseration')) {
       return '''FIRST AID FOR LACERATIONS:
 1. Use a clean cloth to apply direct, steady pressure to the wound to stop bleeding.
 2. If the cloth gets soaked, place another one on top without removing the first.

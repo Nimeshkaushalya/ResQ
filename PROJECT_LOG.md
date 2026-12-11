@@ -94,6 +94,9 @@
 ### AI & Testing
 - [ ] **Weak offline AI:** Static 5-class TFLite + hardcoded text; typo `'laseration'` in `OfflineAIService._getSpecificFirstAid`.
 - [ ] **Zero test coverage:** `test/widget_test.dart` only has a broken default smoke test.
+- [x] **Multi-language translations (`ThemeProvider`):** Expanded `lib/services/theme_provider.dart` (`English`, `සිංහල`, `தமிழ்`) to cover navigation tabs, Settings, Profile, Alerts, First Aid, Responder, and Admin labels, and wired `ThemeProvider` into `MainScaffold`, `SettingsScreen`, `ResponderMainScaffold`, and `AdminMainScaffold`.
+- [x] **Aligned `LocationService` & `OfflineAIService`:** Added `verificationStatus == 'approved'` filter to `LocationService` responder queries (ready for `firestore.rules`) and fixed `'laceration'` matching in `OfflineAIService`.
+- [ ] **Live `resq-826c0` Firestore rules mismatch:** Active rules (May 18, 2026) have `isApprovedResponder()` checking only `verificationStatus == 'approved'` (without `role == 'emergency_responder'`), plus open `users`/`emergencies`/`chats` read/write holes. Replaced in local `firestore.rules` (pending Cloud Functions + `LocationService` filter alignment before deploy).
 
 ---
 
@@ -126,6 +129,13 @@
 ---
 
 ## 6. Session Log
+
+### 2026-12-11 (22:25 +0530 — on `dev` branch)
+- **Translations & Rule Alignment:**
+  - Expanded `ThemeProvider` (`English`, `සිංහල`, `தமிழ்`) and wired translations into `MainScaffold`, `SettingsScreen`, `ResponderMainScaffold`, and `AdminMainScaffold`.
+  - Added `.where('verificationStatus', isEqualTo: 'approved')` to `LocationService.getRespondersNearby` & `getRespondersNearbyStream` to match `firestore.rules`.
+  - Fixed `'laceration'` matching in `OfflineAIService._getSpecificFirstAid`.
+- **Verified:** `flutter analyze --no-fatal-infos --no-fatal-warnings` passed with 0 errors.
 
 ### 2026-12-11 (22:15 +0530 — on `dev` branch)
 - **Screen & Lifecycle Polish (tested on `emulator-5554`):**

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:provider/provider.dart';
+import '../../services/theme_provider.dart';
 
 import 'responder_home_screen.dart';
 import 'emergency_requests_screen.dart';
@@ -25,6 +27,7 @@ class _ResponderMainScaffoldState extends State<ResponderMainScaffold> {
 
   @override
   Widget build(BuildContext context) {
+    final tp = context.watch<ThemeProvider>();
     return Scaffold(
       body: IndexedStack(
         index: _currentIndex,
@@ -40,22 +43,22 @@ class _ResponderMainScaffoldState extends State<ResponderMainScaffold> {
             _currentIndex = index;
           });
         },
-        items: const [
+        items: [
           BottomNavigationBarItem(
-            icon: Icon(LucideIcons.home),
-            label: 'Home',
+            icon: const Icon(LucideIcons.home),
+            label: tp.t('home'),
           ),
           BottomNavigationBarItem(
-            icon: Icon(LucideIcons.listTodo),
-            label: 'Requests Feed',
+            icon: const Icon(LucideIcons.listTodo),
+            label: tp.t('requests_feed'),
           ),
           BottomNavigationBarItem(
-            icon: Icon(LucideIcons.activity),
-            label: 'My Responses',
+            icon: const Icon(LucideIcons.activity),
+            label: tp.t('my_responses'),
           ),
           BottomNavigationBarItem(
-            icon: Icon(LucideIcons.user),
-            label: 'Profile',
+            icon: const Icon(LucideIcons.user),
+            label: tp.t('profile'),
           ),
         ],
       ),

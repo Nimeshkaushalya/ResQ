@@ -108,6 +108,7 @@ class LocationService {
       final querySnapshot = await FirebaseFirestore.instance
           .collection('users')
           .where('role', isEqualTo: 'emergency_responder')
+          .where('verificationStatus', isEqualTo: 'approved')
           .where('isOnline', isEqualTo: true)
           .get();
 
@@ -148,6 +149,7 @@ class LocationService {
     return FirebaseFirestore.instance
         .collection('users')
         .where('role', isEqualTo: 'emergency_responder')
+        .where('verificationStatus', isEqualTo: 'approved')
         .where('isOnline', isEqualTo: true)
         .snapshots()
         .map((snapshot) {

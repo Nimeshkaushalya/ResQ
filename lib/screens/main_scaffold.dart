@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:provider/provider.dart';
+import '../services/theme_provider.dart';
 import 'home_screen.dart';
 import 'first_aid_screen.dart';
 import 'nearby_map_screen.dart';
@@ -26,6 +28,7 @@ class _MainScaffoldState extends State<MainScaffold> {
 
   @override
   Widget build(BuildContext context) {
+    final tp = context.watch<ThemeProvider>();
     return Scaffold(
       body: IndexedStack(
         index: _currentIndex,
@@ -43,26 +46,26 @@ class _MainScaffoldState extends State<MainScaffold> {
         selectedItemColor: const Color(0xFFDC2626),
         unselectedItemColor: Colors.grey[500],
         showUnselectedLabels: true,
-        items: const [
+        items: [
           BottomNavigationBarItem(
-            icon: Icon(LucideIcons.home),
-            label: 'Home',
+            icon: const Icon(LucideIcons.home),
+            label: tp.t('home'),
           ),
           BottomNavigationBarItem(
-            icon: Icon(LucideIcons.map),
-            label: 'Nearby',
+            icon: const Icon(LucideIcons.map),
+            label: tp.t('nearby'),
           ),
           BottomNavigationBarItem(
-            icon: Icon(LucideIcons.messageCircle),
-            label: 'Alerts',
+            icon: const Icon(LucideIcons.messageCircle),
+            label: tp.t('alerts'),
           ),
           BottomNavigationBarItem(
-            icon: Icon(LucideIcons.heartPulse),
-            label: 'First Aid',
+            icon: const Icon(LucideIcons.heartPulse),
+            label: tp.t('first_aid'),
           ),
           BottomNavigationBarItem(
-            icon: Icon(LucideIcons.user),
-            label: 'Profile',
+            icon: const Icon(LucideIcons.user),
+            label: tp.t('profile'),
           ),
         ],
       ),

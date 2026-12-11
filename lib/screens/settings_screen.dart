@@ -161,7 +161,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return Scaffold(
       backgroundColor: isDark ? const Color(0xFF020617) : const Color(0xFFF8FAFC),
       appBar: AppBar(
-        title: const Text('App Settings', style: TextStyle(fontWeight: FontWeight.bold)),
+        title: Text(themeProvider.t('app_settings'), style: const TextStyle(fontWeight: FontWeight.bold)),
         backgroundColor: isDark ? const Color(0xFF0F172A) : Colors.white,
         foregroundColor: isDark ? Colors.white : const Color(0xFF0F172A),
         elevation: 0,
@@ -171,12 +171,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _buildSectionHeader("Notifications", isDark),
+            _buildSectionHeader(themeProvider.t('notifications'), isDark),
             _buildSettingTile(
               isDark: isDark,
               icon: LucideIcons.bell,
-              title: "Push Notifications",
-              subtitle: "Received alerts for emergencies",
+              title: themeProvider.t('push_notifications'),
+              subtitle: themeProvider.t('push_notifications_sub'),
               trailing: Switch(
                 value: themeProvider.notificationsEnabled,
                 onChanged: (val) => themeProvider.setNotifications(val),
@@ -185,12 +185,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             
             const SizedBox(height: 32),
-            _buildSectionHeader("Appearance", isDark),
+            _buildSectionHeader(themeProvider.t('appearance'), isDark),
             _buildSettingTile(
               isDark: isDark,
               icon: LucideIcons.moon,
-              title: "Dark Mode",
-              subtitle: "Optimize for night viewing",
+              title: themeProvider.t('dark_mode'),
+              subtitle: themeProvider.t('dark_mode_sub'),
               trailing: Switch(
                 value: themeProvider.isDarkMode,
                 onChanged: (val) => themeProvider.toggleTheme(val),
@@ -200,8 +200,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
             _buildSettingTile(
               isDark: isDark,
               icon: LucideIcons.languages,
-              title: "App Language",
-              subtitle: "Choose your preferred language",
+              title: themeProvider.t('app_language'),
+              subtitle: themeProvider.t('app_language_sub'),
               trailing: DropdownButton<String>(
                 value: themeProvider.language,
                 dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
@@ -220,41 +220,41 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
 
             const SizedBox(height: 32),
-            _buildSectionHeader("Privacy & Security", isDark),
+            _buildSectionHeader(themeProvider.t('privacy_security'), isDark),
             _buildSettingTile(
               isDark: isDark,
               icon: LucideIcons.lock,
-              title: "Privacy Policy",
-              subtitle: "How we handle your data",
+              title: themeProvider.t('privacy_policy'),
+              subtitle: themeProvider.t('privacy_policy_sub'),
               onTap: _showPrivacyPolicy,
             ),
             _buildSettingTile(
               isDark: isDark,
               icon: LucideIcons.shieldCheck,
-              title: "Permissions",
-              subtitle: "Manage device access",
+              title: themeProvider.t('permissions'),
+              subtitle: themeProvider.t('permissions_sub'),
               onTap: _requestPermissions,
             ),
 
             const SizedBox(height: 32),
-            _buildSectionHeader("About", isDark),
+            _buildSectionHeader(themeProvider.t('about'), isDark),
             _buildSettingTile(
               isDark: isDark,
               icon: LucideIcons.info,
-              title: "App Version",
+              title: themeProvider.t('app_version'),
               subtitle: "v1.0.0 (Stable)",
               onTap: null,
             ),
             _buildSettingTile(
               isDark: isDark,
               icon: LucideIcons.heart,
-              title: "Developer Info",
+              title: themeProvider.t('developer_info'),
               subtitle: "ResQ Engineering Team",
               onTap: null,
             ),
             
             const SizedBox(height: 32),
-            _buildSectionHeader("Danger Zone", isDark),
+            _buildSectionHeader(themeProvider.t('danger_zone'), isDark),
             Container(
               margin: const EdgeInsets.only(bottom: 12),
               decoration: BoxDecoration(
@@ -273,8 +273,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                   child: const Icon(LucideIcons.trash2, color: Colors.red, size: 20),
                 ),
-                title: const Text('Delete My Account', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.red)),
-                subtitle: Text('Permanently erase all your data', style: TextStyle(color: Colors.red.shade400, fontSize: 12)),
+                title: Text(themeProvider.t('delete_account'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.red)),
+                subtitle: Text(themeProvider.t('delete_account_sub'), style: TextStyle(color: Colors.red.shade400, fontSize: 12)),
                 trailing: const Icon(LucideIcons.chevronRight, size: 16, color: Colors.red),
               ),
             ),
