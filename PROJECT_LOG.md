@@ -7,7 +7,7 @@
 ## 1. Current Repository & Workspace Status (Last Verified: 2026-12-09)
 
 - **Workspace Path:** `C:\Projects\resq-flutter` (moved from `OneDrive\Desktop\resq-flutter` on 2026-12-09 for safety)
-- **Current Git Branch:** `main` (merged `auth-update-04-07` into `main` and pushed to `origin/main`)
+- **Current Git Branch:** `dev` (branched from `main` `7823b5c`; **Rule:** never push new work directly to `main`—develop on `dev` / feature branches and merge into `main` only after testing)
 - **Latest Code Commit:** `01088b7` — *Fix offline AI normalization and clean up codebase comments* (`2026-05-17 13:45:52 +0530` by `Nimeshkaushalya`)
 - **Comparison with `main` / `dev`:** `auth-update-04-07` is **4 commits ahead** of `main` (`e9a8119`, `2026-04-25`).
 - **Working Tree Status:** `lib/`, `ios/`, `web/`, and `test/` were restored from `HEAD` (`01088b7`) in `C:\Projects\resq-flutter`. Only `PROJECT_LOG.md` is untracked (`??`) and ready to commit.
@@ -73,23 +73,23 @@
 
 ### Security & Privacy
 - [ ] **`.env` bundled in app assets** (`pubspec.yaml` includes `.env` -> `GEMINI_API_KEY` extractable from APK). Move Gemini calls to Cloud Functions.
-- [ ] **Confidential docs on public Cloudinary** (`CloudinaryService` uses public `resq_preset`). Move NICs, licenses, and certificates to **private Firebase Storage** with Cloud Function short-lived **Signed URLs** and audit logging.
+- [x] **Confidential docs moved off public Cloudinary:** Added `SecureStorageService` (`lib/services/secure_storage_service.dart`) + `storage.rules` for private Firebase Storage (`verification_docs/{uid}/...`); `UserVerificationDetailScreen` resolves private paths via `resolveDocumentUrl`. *(Cloud Function short-lived Signed URLs + audit logging still pending for Web Portal.)*
 - [ ] **Hardcoded config** (`dk8s78zih` / `resq_preset` in `cloudinary_service.dart`, `serverClientId` in `auth_service.dart`).
-- [ ] **Client-side role/status trust:** Enforce RBAC via **Firebase Custom Claims** + **Firestore Security Rules** so clients cannot self-approve.
+- [ ] **Client-side role/status trust:** Enforce RBAC via **Firebase Custom Claims** + **Firestore Security Rules** (`firestore.rules`) so clients cannot self-approve.
 
 ### Auth & Onboarding Bugs
-- [ ] **Citizens blocked on `pending`:** `SignupScreen` & `CompleteProfileScreen` set `verificationStatus: 'pending'` for citizens too, blocking SOS access. Citizens should be active immediately; only responders/doctors/police require verification.
-- [ ] **Duplicate Google onboarding:** Both `LoginScreen._showRoleSelectionDialog` and `CompleteProfileScreen` exist; `AuthWrapper` gets stuck on `"Connecting to ResQ..."` if `users/{uid}` doesn't exist yet.
-- [ ] **Inconsistent document schema:** `SignupScreen` saves `documents.certificate` (string) while `CompleteProfileScreen` saves `documents.certificates` (list).
-- [ ] **Incomplete `signOut()`:** Does not sign out of `GoogleSignIn` or stop `ResponderLocationService`.
+- [x] **Citizens unblocked:** Citizens (`role == 'user'`) now get `verificationStatus: 'approved'` immediately in `AuthService.signUp`, `SignupScreen`, `CompleteProfileScreen`, and `AuthWrapper` so SOS works immediately.
+- [x] **Unified Google onboarding:** Removed duplicate `_showRoleSelectionDialog` / `_finalizeGoogleSignup` from `LoginScreen`; `AuthWrapper` now routes incomplete profiles directly to `CompleteProfileScreen(user: user)`.
+- [x] **Unified document schema & responder category:** `SignupScreen` and `CompleteProfileScreen` both store `documents.certificates` (list) and `CompleteProfileScreen` uses `responderCategories`.
+- [x] **Complete `signOut()`:** `AuthService.signOut()` now stops `ResponderLocationService` and signs out of `GoogleSignIn` as well as Firebase Auth.
 
 ### Reliability, Concurrency & Offline Edge Cases
-- [ ] **Race condition on accept:** `RequestDetailScreen._acceptRequest` uses `.update()` instead of a Firestore transaction (two responders can overwrite each other).
-- [ ] **Offline SOS hang:** Firestore `persistenceEnabled: true` causes `.add()` to wait indefinitely offline instead of throwing into the `catch` block for SMS fallback.
+- [x] **Transactional accept:** `RequestDetailScreen._acceptRequest` now uses `FirebaseFirestore.instance.runTransaction` checking `status == 'pending'` so two responders cannot overwrite each other.
+- [x] **Offline SOS timeout & fallback:** `EmergencyService.submitEmergencyReport` adds cache fallback + timeouts (4s user doc / 6s `.add()`) so offline SOS triggers `triggerFallbackSMS()` instead of hanging.
 - [ ] **Manual SMS fallback:** `url_launcher` (`sms:`) only opens the composer draft; does not auto-send.
-- [ ] **Silent SOS failure if GPS is null:** `HomeScreen._triggerSOS` does nothing if `getCurrentLocation()` returns `null`.
-- [ ] **Duplicate rating bug:** `EmergencyService.rateResponder` allows rating the same emergency multiple times.
-- [ ] **Non-atomic `totalResolved`:** Status update and `totalResolved` increment are separate writes.
+- [x] **SOS GPS-null fallback:** `HomeScreen._triggerSOS` still submits SOS (`0.0, 0.0`, `'Location unavailable (GPS disabled)'`) if GPS is unavailable.
+- [x] **Duplicate rating guard:** `EmergencyService.rateResponder` now checks `rating == null` inside a Firestore transaction.
+- [x] **Atomic `totalResolved`:** `RequestDetailScreen._updateStatus` uses a Firestore `batch()` for status + `totalResolved` increment.
 
 ### AI & Testing
 - [ ] **Weak offline AI:** Static 5-class TFLite + hardcoded text; typo `'laseration'` in `OfflineAIService._getSpecificFirstAid`.
@@ -105,12 +105,12 @@
   - [x] Run `flutter doctor` (green for Android & Chrome) and `flutter pub get`.
   - [x] Verify Android debug build (`flutter build apk --debug` → `build\app\outputs\flutter-apk\app-debug.apk`).
   - [x] Merge `auth-update-04-07` into `main` and push to `origin/main`.
-- [ ] **Phase 2 — Fix Auth, Security & Critical Bugs**
-  - Separate Citizen (instant access) vs. Responder/Doctor/Police (verified) onboarding.
-  - Unify `CompleteProfileScreen` + `AuthWrapper`.
-  - Move confidential docs to private Firebase Storage + Signed URLs + Firestore Security Rules + Custom Claims.
-  - Move Gemini API key to Firebase Cloud Functions.
-  - Fix transactional `_acceptRequest`, offline SOS fallback, and `signOut()`.
+- **Phase 2 — Fix Auth, Security & Critical Bugs (In Progress on `dev`)**
+  - [x] Separate Citizen (instant SOS access) vs. Responder (verified) onboarding.
+  - [x] Unify `CompleteProfileScreen` + `AuthWrapper` and remove duplicate dialog in `LoginScreen`.
+  - [x] Move confidential docs to private Firebase Storage (`SecureStorageService` + `storage.rules`).
+  - [x] Fix transactional `_acceptRequest`, atomic `_updateStatus`, duplicate rating guard, offline SOS timeout fallback, GPS-null SOS fallback, and `signOut()`.
+  - [ ] Add `firestore.rules` + Custom Claims + move Gemini API key to Firebase Cloud Functions.
 - [ ] **Phase 3 — Smarter Storage-Efficient Offline AI Agent**
   - Layer 1: Deterministic ABCDE clinical triage engine + local SQLite/JSON WHO/Red Cross protocols (< 5 MB).
   - Layer 2: Quantized int8 TFLite injury classifier (~5–15 MB).
@@ -119,10 +119,20 @@
   - Next.js / React or Flutter Web sharing the same Firebase backend.
   - Institution-backed verification (Hospitals/Police verify their own doctors, nurses, and officers).
   - Live dispatch map, ambulance/responder tracking, and incoming ER triage feed.
+- [ ] **Phase 5 — Startup & Polish (`SplashPage`)**
+  - Custom `SplashPage` matching ResQ theme (`#DC2626` / `app logo.png`), running non-blocking startup init (`Firebase`, `OfflineAIService`, `NotificationService`) with a fast timeout fallback so emergency SOS access is never delayed.
 
 ---
 
 ## 6. Session Log
+
+### 2026-12-11 (08:11 +0530 — on `dev` branch)
+- **Phase 2A (Auth & Private Storage):**
+  - Added `lib/services/secure_storage_service.dart` and `storage.rules` for private `verification_docs/{uid}/...` uploads.
+  - Updated `AuthService.signUp` & `signOut`, `AuthWrapper`, `LoginScreen`, `SignupScreen`, `CompleteProfileScreen`, and `UserVerificationDetailScreen`.
+- **Phase 2B (Offline SOS & Concurrency):**
+  - Updated `RequestDetailScreen` (transactional `_acceptRequest` + batched `_updateStatus`), `EmergencyService` (offline timeouts + transactional `rateResponder`), and `HomeScreen` (GPS-null SOS fallback).
+- **Verified:** `flutter analyze --no-fatal-infos --no-fatal-warnings` passed with 0 errors.
 
 ### 2026-12-11 (00:25–00:45 +0530)
 - **Expanded `PROJECT_LOG.md`** with full app capabilities, user roles, Firebase collections, and file map.

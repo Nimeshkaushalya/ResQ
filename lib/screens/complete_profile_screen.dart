@@ -5,8 +5,8 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'dart:io';
-import '../services/cloudinary_service.dart';
-
+import '../data/responder_types.dart';
+import '../services/secure_storage_service.dart';
 import '../services/notification_service.dart';
 
 class CompleteProfileScreen extends StatefulWidget {
@@ -29,11 +29,12 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
   }
 
   String _selectedRole = 'user';
+  String? _selectedCategory;
   File? _nicFront, _nicBack;
   final List<File> _certificates = [];
   bool _isLoading = false;
 
-  final CloudinaryService _cloudinary = CloudinaryService();
+  final SecureStorageService _secureStorage = SecureStorageService();
   final ImagePicker _picker = ImagePicker();
 
 
@@ -72,27 +73,53 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
-    if (_nicFront == null || _nicBack == null) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please upload NIC images')));
-      return;
-    }
-    if (_selectedRole == 'emergency_responder' && _certificates.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Verification documents required for responders')));
-      return;
+    if (_selectedRole == 'emergency_responder') {
+      if (_selectedCategory == null) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please select your service category')));
+        return;
+      }
+      if (_nicFront == null || _nicBack == null) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please upload both sides of your NIC/ID')));
+        return;
+      }
+      if (_certificates.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Verification documents required for responders')));
+        return;
+      }
     }
 
     setState(() => _isLoading = true);
     try {
       String uniqueId = "RQ${DateTime.now().millisecondsSinceEpoch.toString().substring(7)}";
-      
-      String? frontUrl = await _cloudinary.uploadImage(_nicFront!);
-      String? backUrl = await _cloudinary.uploadImage(_nicBack!);
+      final Map<String, dynamic> docs = {};
 
-      List<String> certUrls = [];
-      for (var file in _certificates) {
-        String? url = await _cloudinary.uploadImage(file);
-        if (url != null) certUrls.add(url);
+      if (_nicFront != null) {
+        docs['nicFront'] = await _secureStorage.uploadVerificationDocument(
+          uid: widget.user.uid,
+          docType: 'nicFront',
+          file: _nicFront!,
+        );
       }
+      if (_nicBack != null) {
+        docs['nicBack'] = await _secureStorage.uploadVerificationDocument(
+          uid: widget.user.uid,
+          docType: 'nicBack',
+          file: _nicBack!,
+        );
+      }
+      if (_certificates.isNotEmpty) {
+        final List<String> certPaths = [];
+        for (int i = 0; i < _certificates.length; i++) {
+          certPaths.add(await _secureStorage.uploadVerificationDocument(
+            uid: widget.user.uid,
+            docType: 'certificate_$i',
+            file: _certificates[i],
+          ));
+        }
+        docs['certificates'] = certPaths;
+      }
+
+      final String initialStatus = _selectedRole == 'user' ? 'approved' : 'pending';
 
       await FirebaseFirestore.instance.collection('users').doc(widget.user.uid).set({
         'uid': widget.user.uid,
@@ -101,23 +128,27 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
         'email': widget.user.email,
         'phoneNumber': _phoneController.text.trim(),
         'role': _selectedRole,
-        'verificationStatus': 'pending',
-        'documentsSubmitted': true,
-        'authMethod': 'google', // Added for flow separation
+        'verificationStatus': initialStatus,
+        'documentsSubmitted': docs.isNotEmpty,
+        'authMethod': 'google',
         'createdAt': FieldValue.serverTimestamp(),
-        'documents': {
-          'nicFront': frontUrl,
-          'nicBack': backUrl,
-          'certificates': certUrls,
-        },
-        'responderType': _selectedRole == 'emergency_responder' ? 'Medical / First Aid' : null,
+        if (docs.isNotEmpty) 'documents': docs,
+        'responderType': _selectedRole == 'emergency_responder' ? _selectedCategory : null,
       });
 
       final NotificationService _notif = NotificationService();
       await _notif.updateToken();
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Registration submitted! Verification pending.')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              _selectedRole == 'emergency_responder'
+                  ? 'Registration submitted! Verification pending.'
+                  : 'Profile complete! You can now use SOS.',
+            ),
+          ),
+        );
       }
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e')));
@@ -210,18 +241,34 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
               ),
               const SizedBox(height: 32),
 
-              const Row(
-                children: [
-                  Icon(LucideIcons.fingerprint, size: 20, color: Color(0xFF0F172A)),
-                  SizedBox(width: 12),
-                  Text("Verification Documents", style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18, color: Color(0xFF0F172A))),
-                ],
-              ),
-              const SizedBox(height: 16),
-              _buildUploadTile("NIC / ID Front", _nicFront != null, () => _pickImage('front')),
-              _buildUploadTile("NIC / ID Back", _nicBack != null, () => _pickImage('back')),
-              
               if (_selectedRole == 'emergency_responder') ...[
+                const SizedBox(height: 24),
+                DropdownButtonFormField<String>(
+                  value: _selectedCategory,
+                  decoration: InputDecoration(
+                    labelText: 'Service Category',
+                    prefixIcon: const Icon(LucideIcons.briefcase, color: Color(0xFFDC2626)),
+                    filled: true,
+                    fillColor: Colors.white,
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+                    contentPadding: const EdgeInsets.all(20),
+                  ),
+                  items: responderCategories
+                      .map((cat) => DropdownMenuItem(value: cat, child: Text(cat)))
+                      .toList(),
+                  onChanged: (val) => setState(() => _selectedCategory = val),
+                ),
+                const SizedBox(height: 24),
+                const Row(
+                  children: [
+                    Icon(LucideIcons.fingerprint, size: 20, color: Color(0xFF0F172A)),
+                    SizedBox(width: 12),
+                    Text("Verification Documents", style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18, color: Color(0xFF0F172A))),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                _buildUploadTile("NIC / ID Front", _nicFront != null, () => _pickImage('front')),
+                _buildUploadTile("NIC / ID Back", _nicBack != null, () => _pickImage('back')),
                 const SizedBox(height: 24),
                 const Row(
                   children: [

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../../services/secure_storage_service.dart';
 
 class UserVerificationDetailScreen extends StatefulWidget {
   final String userId;
@@ -64,7 +65,7 @@ class _UserVerificationDetailScreenState extends State<UserVerificationDetailScr
     );
   }
 
-  void _showImageDialog(String title, String imageUrl) {
+  void _showImageDialog(String title, String pathOrUrl) {
     showDialog(
       context: context,
       builder: (context) => Dialog(
@@ -72,7 +73,24 @@ class _UserVerificationDetailScreenState extends State<UserVerificationDetailScr
           mainAxisSize: MainAxisSize.min,
           children: [
             AppBar(title: Text(title), automaticallyImplyLeading: false, actions: [IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(context))]),
-            InteractiveViewer(child: Image.network(imageUrl, fit: BoxFit.contain)),
+            FutureBuilder<String>(
+              future: SecureStorageService().resolveDocumentUrl(pathOrUrl),
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Padding(
+                    padding: EdgeInsets.all(32),
+                    child: CircularProgressIndicator(),
+                  );
+                }
+                if (snapshot.hasError || !snapshot.hasData) {
+                  return Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text('Unable to load document: ${snapshot.error ?? 'Not found'}'),
+                  );
+                }
+                return InteractiveViewer(child: Image.network(snapshot.data!, fit: BoxFit.contain));
+              },
+            ),
           ],
         ),
       ),

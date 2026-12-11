@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../services/auth_service.dart';
 import 'login_screen.dart';
+import 'complete_profile_screen.dart';
 import 'main_scaffold.dart';
 import 'responder/responder_main_scaffold.dart';
 import 'responder/pending_approval_screen.dart';
@@ -53,23 +54,29 @@ class _AuthWrapperState extends State<AuthWrapper> {
               final data = docSnapshot.data!.data() as Map<String, dynamic>?;
               final String? role = data?['role'];
               final String? verificationStatus = data?['verificationStatus'];
-              
-              print('DEBUG: AuthWrapper Firestore Data Found. Role: $role');
 
               if (role != null) {
                 // Route user automatically based on their assigned database Role
                 if (role == 'admin') return const AdminMainScaffold();
-                
+                if (role == 'user') return const MainScaffold();
+
                 if (verificationStatus == 'pending') {
                   return const PendingApprovalScreen();
                 } else if (verificationStatus == 'rejected') {
                   return const RejectedScreen();
                 } else {
-                  return role == 'emergency_responder' 
-                      ? const ResponderMainScaffold() 
+                  return role == 'emergency_responder'
+                      ? const ResponderMainScaffold()
                       : const MainScaffold();
                 }
               }
+            }
+
+            if (docSnapshot.connectionState == ConnectionState.active &&
+                (!docSnapshot.hasData ||
+                    !docSnapshot.data!.exists ||
+                    (docSnapshot.data!.data() as Map<String, dynamic>?)?['role'] == null)) {
+              return CompleteProfileScreen(user: user);
             }
 
             if (docSnapshot.hasError) {

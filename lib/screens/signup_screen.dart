@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../services/auth_service.dart';
-import '../services/cloudinary_service.dart';
 import '../data/responder_types.dart';
 
 class SignupScreen extends StatefulWidget {
@@ -33,7 +32,6 @@ class _SignupScreenState extends State<SignupScreen> {
   File? _nicBackImage;
   File? _certImage;
   final ImagePicker _picker = ImagePicker();
-  final CloudinaryService _cloudinaryService = CloudinaryService();
 
   int _currentStep = 0;
 
@@ -79,38 +77,22 @@ class _SignupScreenState extends State<SignupScreen> {
   }
 
   void _signup() async {
-    if (_nicFrontImage == null || _nicBackImage == null) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please upload both sides of your ID')));
-      return;
-    }
-
-    if (_selectedRole == 'emergency_responder' && _certImage == null) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Verification certificate is required for responders')));
-      return;
+    if (_selectedRole == 'emergency_responder') {
+      if (_nicFrontImage == null || _nicBackImage == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Please upload both sides of your ID')),
+        );
+        return;
+      }
+      if (_certImage == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Verification certificate is required for responders')),
+        );
+        return;
+      }
     }
 
     setState(() => _isLoading = true);
-    Map<String, String> uploadedDocs = {};
-
-    try {
-      String? nicFrontUrl = await _cloudinaryService.uploadImage(_nicFrontImage!);
-      String? nicBackUrl = await _cloudinaryService.uploadImage(_nicBackImage!);
-      
-      if (nicFrontUrl == null || nicBackUrl == null) throw 'ID upload failed';
-      
-      uploadedDocs['nicFront'] = nicFrontUrl;
-      uploadedDocs['nicBack'] = nicBackUrl;
-
-      if (_selectedRole == 'emergency_responder') {
-        String? certUrl = await _cloudinaryService.uploadImage(_certImage!);
-        if (certUrl == null) throw 'Certificate upload failed';
-        uploadedDocs['certificate'] = certUrl;
-      }
-    } catch (e) {
-      setState(() => _isLoading = false);
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Upload failed: $e')));
-      return;
-    }
 
     try {
       String? error = await _authService.signUp(
@@ -120,7 +102,9 @@ class _SignupScreenState extends State<SignupScreen> {
         password: _passwordController.text.trim(),
         role: _selectedRole,
         responderType: _selectedCategory,
-        documents: uploadedDocs,
+        nicFrontFile: _nicFrontImage,
+        nicBackFile: _nicBackImage,
+        certificateFiles: _certImage != null ? [_certImage!] : null,
       );
 
       if (!mounted) return;
@@ -129,7 +113,15 @@ class _SignupScreenState extends State<SignupScreen> {
       if (error != null) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Account created successfully!')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              _selectedRole == 'emergency_responder'
+                  ? 'Account created! Verification pending.'
+                  : 'Account created! You can now access SOS.',
+            ),
+          ),
+        );
         Navigator.pop(context);
       }
     } catch (e) {
@@ -218,7 +210,12 @@ class _SignupScreenState extends State<SignupScreen> {
                         ),
                         child: _isLoading 
                           ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                          : Text(_currentStep == 2 ? 'Finish' : 'Continue', style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
+                          : Text(
+                              (_currentStep == 2 || (_currentStep == 1 && _selectedRole == 'user'))
+                                  ? 'Finish'
+                                  : 'Continue',
+                              style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
+                            ),
                       ),
                     ),
                   ],
@@ -244,7 +241,11 @@ class _SignupScreenState extends State<SignupScreen> {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please correct the errors in red below')));
         return;
       }
-      setState(() => _currentStep = 2);
+      if (_selectedRole == 'user') {
+        _signup();
+      } else {
+        setState(() => _currentStep = 2);
+      }
     } else {
       _signup();
     }

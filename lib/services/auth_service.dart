@@ -1,7 +1,10 @@
+import 'dart:io';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:resq_flutter/services/notification_service.dart';
+import 'package:resq_flutter/services/responder_location_service.dart';
+import 'package:resq_flutter/services/secure_storage_service.dart';
 import 'dart:math';
 
 class AuthService {
@@ -45,10 +48,14 @@ class AuthService {
     required String username,
     required String phoneNumber,
     String? responderType,
-    Map<String, String>? documents,
+    File? nicFrontFile,
+    File? nicBackFile,
+    List<File>? certificateFiles,
+    Map<String, dynamic>? documents,
   }) async {
     try {
-      // 1. Create the account in Firebase Authentication (Security)
+      // 1. Create the account in Firebase Authentication first so uid is available
+      // for private Firebase Storage uploads (`verification_docs/{uid}/...`).
       UserCredential result = await _auth.createUserWithEmailAndPassword(
         email: email,
         password: password,
@@ -59,8 +66,41 @@ class AuthService {
         // 2. Generate the Unique ID
         String uniqueId = await _generateUniqueId();
 
+        // 3. Upload confidential verification docs privately if provided
+        Map<String, dynamic>? uploadedDocs = documents != null ? Map<String, dynamic>.from(documents) : null;
+        if (nicFrontFile != null || nicBackFile != null || (certificateFiles != null && certificateFiles.isNotEmpty)) {
+          final storage = SecureStorageService();
+          uploadedDocs ??= {};
+          if (nicFrontFile != null) {
+            uploadedDocs['nicFront'] = await storage.uploadVerificationDocument(
+              uid: user.uid,
+              docType: 'nicFront',
+              file: nicFrontFile,
+            );
+          }
+          if (nicBackFile != null) {
+            uploadedDocs['nicBack'] = await storage.uploadVerificationDocument(
+              uid: user.uid,
+              docType: 'nicBack',
+              file: nicBackFile,
+            );
+          }
+          if (certificateFiles != null && certificateFiles.isNotEmpty) {
+            final certPaths = <String>[];
+            for (int i = 0; i < certificateFiles.length; i++) {
+              certPaths.add(await storage.uploadVerificationDocument(
+                uid: user.uid,
+                docType: 'certificate_$i',
+                file: certificateFiles[i],
+              ));
+            }
+            uploadedDocs['certificates'] = certPaths;
+          }
+        }
 
-        // 3. Prepare the data to be saved in Firestore (The 'user' profile)
+        // 4. Citizens get immediate SOS access; responders require verification.
+        final String initialStatus = role == 'user' ? 'approved' : 'pending';
+
         Map<String, dynamic> userData = {
           'uid': user.uid,
           'uniqueId': uniqueId,
@@ -69,19 +109,20 @@ class AuthService {
           'username': username,
           'phoneNumber': phoneNumber,
           'createdAt': FieldValue.serverTimestamp(),
-          'verificationStatus': 'pending', // Admins must verify everyone
+          'verificationStatus': initialStatus,
         };
 
-        if (role == 'emergency_responder') {
-          if (responderType != null) userData['responderType'] = responderType;
+        if (role == 'emergency_responder' && responderType != null) {
+          userData['responderType'] = responderType;
         }
 
-        if (documents != null) userData['documents'] = documents;
+        if (uploadedDocs != null && uploadedDocs.isNotEmpty) {
+          userData['documents'] = uploadedDocs;
+          userData['documentsSubmitted'] = true;
+        }
 
-
-        // 4. Save the document to the 'users' collection
+        // 5. Save the document to the 'users' collection
         await _firestore.collection('users').doc(user.uid).set(userData);
-
 
         await NotificationService().updateToken();
       }
@@ -175,6 +216,12 @@ class AuthService {
   }
 
   Future<void> signOut() async {
+    try {
+      await ResponderLocationService().stopLocationSharing();
+    } catch (_) {}
+    try {
+      await GoogleSignIn().signOut();
+    } catch (_) {}
     await _auth.signOut();
   }
 

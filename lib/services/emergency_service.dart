@@ -1,6 +1,7 @@
+import 'dart:async';
+import 'dart:math';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'dart:math';
 import 'package:url_launcher/url_launcher.dart';
 
 class EmergencyService {
@@ -33,11 +34,26 @@ class EmergencyService {
       }
 
 
-      // Fetch user details from Firestore to get name and phone
-      DocumentSnapshot userDoc = await _firestore.collection('users').doc(currentUser.uid).get();
-      final data = userDoc.data() as Map<String, dynamic>?;
+      // Fetch user details from Firestore (with cache fallback so offline SOS never hangs)
+      Map<String, dynamic>? data;
+      try {
+        final userDoc = await _firestore
+            .collection('users')
+            .doc(currentUser.uid)
+            .get(const GetOptions(source: Source.serverAndCache))
+            .timeout(const Duration(seconds: 4));
+        data = userDoc.data();
+      } catch (_) {
+        try {
+          final cachedDoc = await _firestore
+              .collection('users')
+              .doc(currentUser.uid)
+              .get(const GetOptions(source: Source.cache));
+          data = cachedDoc.data();
+        } catch (_) {}
+      }
 
-      String userName = data?['username']?.toString() ?? 'Unknown User';
+      String userName = data?['username']?.toString() ?? currentUser.displayName ?? 'Unknown User';
       String userPhone = data?['phoneNumber']?.toString() ?? 'Not provided';
 
       final String orderId = _generateOrderId();
@@ -51,7 +67,7 @@ class EmergencyService {
             final firstContact = contacts.first;
             final phone = firstContact['phone']?.toString();
             if (phone != null && phone.isNotEmpty) {
-               _sendEmergencySMS(phone, userName, address, latitude, longitude);
+              await _sendEmergencySMS(phone, userName, address, latitude, longitude);
             }
           }
         } catch (e) {
@@ -60,7 +76,8 @@ class EmergencyService {
       }
 
 
-      // Create Document in Firestore and WAIT for confirmation
+      // Create Document in Firestore; timeout ensures offline SOS triggers SMS fallback
+      // instead of hanging indefinitely on Firestore offline persistence.
       try {
         await _firestore.collection('emergencies').add({
           'orderId': orderId,
@@ -77,17 +94,26 @@ class EmergencyService {
           'aiAnalysis': aiAnalysis,
           'status': 'pending',
           'createdAt': FieldValue.serverTimestamp(),
-        });
+        }).timeout(const Duration(seconds: 6));
 
 
         if (emergencyType == 'SOS') {
-           Future.delayed(const Duration(milliseconds: 500), () => triggerFallbackSMS());
+          Future.delayed(const Duration(milliseconds: 500), () => triggerFallbackSMS());
         }
 
         return {
           'success': true,
           'message': '🚨 SIGNAL SENT! Help is on the way.',
           'orderId': orderId
+        };
+      } on TimeoutException {
+        if (emergencyType == 'SOS') {
+          await triggerFallbackSMS();
+        }
+        return {
+          'success': false,
+          'message': 'Weak/No internet! SOS queued for sync and SMS fallback triggered.',
+          'orderId': orderId,
         };
       } catch (e) {
         // FAIL CASE (e.g. No Internet)
@@ -134,46 +160,51 @@ class EmergencyService {
     }
   }
 
-  // Rate the responder
+  // Rate the responder (atomic transaction prevents duplicate ratings)
   Future<void> rateResponder({
     required String emergencyId,
     required double rating,
     required String comment,
   }) async {
     try {
-      // 1. Update the emergency document
       final docRef = _firestore.collection('emergencies').doc(emergencyId);
-      await docRef.update({
-        'rating': rating,
-        'ratingComment': comment,
-        'ratedAt': FieldValue.serverTimestamp(),
-      });
 
+      await _firestore.runTransaction((transaction) async {
+        final emergencyDoc = await transaction.get(docRef);
+        if (!emergencyDoc.exists) {
+          throw Exception('Emergency not found.');
+        }
+        final emergencyData = emergencyDoc.data()!;
+        if (emergencyData['rating'] != null) {
+          throw Exception('This emergency has already been rated.');
+        }
 
-      // 2. Update the responder's profile average rating
-      final emergencyDoc = await docRef.get();
-      final responderId = emergencyDoc.data()?['responderId'];
-
-      if (responderId != null) {
-        final responderRef = _firestore.collection('users').doc(responderId);
-        
-        await _firestore.runTransaction((transaction) async {
+        final responderId = emergencyData['responderId'];
+        if (responderId != null) {
+          final responderRef = _firestore.collection('users').doc(responderId);
           final responderDoc = await transaction.get(responderRef);
           if (responderDoc.exists) {
             final data = responderDoc.data()!;
             final double currentRating = (data['rating'] ?? 0.0).toDouble();
             final int totalRatings = data['totalRatings'] ?? 0;
-            
+
             final int newTotalRatings = totalRatings + 1;
-            final double newAverageRating = ((currentRating * totalRatings) + rating) / newTotalRatings;
+            final double newAverageRating =
+                ((currentRating * totalRatings) + rating) / newTotalRatings;
 
             transaction.update(responderRef, {
               'rating': newAverageRating,
               'totalRatings': newTotalRatings,
             });
           }
+        }
+
+        transaction.update(docRef, {
+          'rating': rating,
+          'ratingComment': comment,
+          'ratedAt': FieldValue.serverTimestamp(),
         });
-      }
+      });
     } catch (e) {
       print('Error rating responder: $e');
       rethrow;

@@ -663,32 +663,36 @@ class _SOSButtonState extends State<SOSButton> with SingleTickerProviderStateMix
     );
 
     final position = await LocationService.getCurrentLocation();
-    if (position != null) {
-      String? address = await LocationService.getAddressFromCoordinates(position.latitude, position.longitude);
-      
-      final result = await EmergencyService().submitEmergencyReport(
-        emergencyType: 'SOS',
-        description: 'Immediate Critical Medical Emergency! Auto-generated SOS.',
-        latitude: position.latitude,
-        longitude: position.longitude,
-        address: address ?? 'Unknown Location',
-        mediaUrls: [],
-      );
+    final double lat = position?.latitude ?? 0.0;
+    final double lng = position?.longitude ?? 0.0;
+    String address = 'Location unavailable (GPS disabled)';
 
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(result['message']),
-            backgroundColor: result['success'] ? Colors.green : Colors.red,
-          ),
-        );
+    if (position != null) {
+      try {
+        final resolved = await LocationService.getAddressFromCoordinates(lat, lng)
+            .timeout(const Duration(seconds: 3));
+        address = resolved ?? 'Unknown Location';
+      } catch (_) {
+        address = 'Lat: $lat, Lng: $lng';
       }
-    } else {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Failed to get location. Please check GPS settings.'), backgroundColor: Colors.red,),
-        );
-      }
+    }
+
+    final result = await EmergencyService().submitEmergencyReport(
+      emergencyType: 'SOS',
+      description: 'Immediate Critical Medical Emergency! Auto-generated SOS.',
+      latitude: lat,
+      longitude: lng,
+      address: address,
+      mediaUrls: [],
+    );
+
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(result['message']),
+          backgroundColor: result['success'] ? Colors.green : Colors.red,
+        ),
+      );
     }
   }
 

@@ -54,13 +54,25 @@ class _RequestDetailScreenState extends State<RequestDetailScreen> {
     setState(() => _isLoading = true);
 
     try {
-      await FirebaseFirestore.instance
+      final docRef = FirebaseFirestore.instance
           .collection('emergencies')
-          .doc(widget.requestId)
-          .update({
-        'status': 'accepted',
-        'responderId': user.uid,
-        'acceptedAt': FieldValue.serverTimestamp(),
+          .doc(widget.requestId);
+
+      // Atomic transaction prevents two responders from accepting the same SOS.
+      await FirebaseFirestore.instance.runTransaction((transaction) async {
+        final snapshot = await transaction.get(docRef);
+        if (!snapshot.exists) {
+          throw Exception('Emergency request no longer exists.');
+        }
+        final currentStatus = snapshot.data()?['status'];
+        if (currentStatus != 'pending') {
+          throw Exception('This request has already been accepted by another responder.');
+        }
+        transaction.update(docRef, {
+          'status': 'accepted',
+          'responderId': user.uid,
+          'acceptedAt': FieldValue.serverTimestamp(),
+        });
       });
 
       // Fetch responder details for the chat
@@ -68,9 +80,12 @@ class _RequestDetailScreenState extends State<RequestDetailScreen> {
           .collection('users')
           .doc(user.uid)
           .get();
-      final responderName = userDoc.data()?['name'] ?? 'Responder';
-      final responderType =
-          userDoc.data()?['responderCategory'] ?? 'Emergency Service';
+      final responderName = userDoc.data()?['username'] ??
+          userDoc.data()?['name'] ??
+          'Responder';
+      final responderType = userDoc.data()?['responderType'] ??
+          userDoc.data()?['responderCategory'] ??
+          'Emergency Service';
 
       final userId = widget.requestData['userId'] ?? 'unknown_user';
       final userName = widget.requestData['userName'] ?? 'Citizen';
@@ -114,22 +129,24 @@ class _RequestDetailScreenState extends State<RequestDetailScreen> {
       final docRef = FirebaseFirestore.instance
           .collection('emergencies')
           .doc(widget.requestId);
+      final batch = FirebaseFirestore.instance.batch();
 
-      await docRef.update({
+      batch.update(docRef, {
         'status': newStatus,
         if (newStatus == 'resolved') 'resolvedAt': FieldValue.serverTimestamp(),
         if (newStatus == 'completed') 'completedAt': FieldValue.serverTimestamp(),
       });
 
-      // If status is resolved or completed, increment the responder's totalResolved count
+      // Atomically increment the responder's totalResolved count on final statuses
       if (newStatus == 'resolved' || newStatus == 'completed') {
-        await FirebaseFirestore.instance
-            .collection('users')
-            .doc(user.uid)
-            .update({
+        final userRef =
+            FirebaseFirestore.instance.collection('users').doc(user.uid);
+        batch.update(userRef, {
           'totalResolved': FieldValue.increment(1),
         });
       }
+
+      await batch.commit();
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
