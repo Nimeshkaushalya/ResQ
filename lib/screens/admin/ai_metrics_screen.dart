@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:resq_flutter/services/ai_metrics_service.dart';
 
 class AIMetricsScreen extends StatefulWidget {

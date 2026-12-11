@@ -1,6 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:lucide_icons/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -546,8 +546,8 @@ class _LoginScreenState extends State<LoginScreen> {
                   width: double.infinity,
                   height: 56,
                   child: OutlinedButton.icon(
-                    icon: const Icon(LucideIcons.chrome,
-                        size: 22,
+                    icon: const Icon(Icons.g_mobiledata,
+                        size: 28,
                         color: Color(0xFF4285F4)), // Google Blue color
                     label: const Text('Continue with Google',
                         style: TextStyle(

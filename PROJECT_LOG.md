@@ -101,9 +101,10 @@
 
 - **Phase 1 — Restore & Run Locally**
   - [x] Restore deleted files (`git restore .`) in `C:\Projects\resq-flutter`.
-  - [x] Install Flutter SDK & Android Studio/SDK (`36.0.0` + `cmdline-tools`).
+  - [x] Install Flutter SDK & Android Studio/SDK (`36.0.0` + `cmdline-tools` + API 33–36 + NDK `28.2.13676358`).
   - [x] Run `flutter doctor` (green for Android & Chrome) and `flutter pub get`.
-  - [ ] Test-run app on Android emulator/device and merge `auth-update-04-07` into `main` (so GitHub default branch reflects latest work).
+  - [x] Verify Android debug build (`flutter build apk --debug` → `build\app\outputs\flutter-apk\app-debug.apk`).
+  - [x] Merge `auth-update-04-07` into `main` and push to `origin/main`.
 - [ ] **Phase 2 — Fix Auth, Security & Critical Bugs**
   - Separate Citizen (instant access) vs. Responder/Doctor/Police (verified) onboarding.
   - Unify `CompleteProfileScreen` + `AuthWrapper`.
@@ -128,7 +129,10 @@
 - **Added AI instruction files:** `CLAUDE.md`, `AGENTS.md`, and `.github/copilot-instructions.md` requiring any AI to read and update `PROJECT_LOG.md`.
 - **Merged & pushed `auth-update-04-07` → `origin/main`:** May 2026 commits (`01088b7`) are now on `main`.
 - **Configured Flutter JDK:** Set `flutter config --jdk-dir` to OpenJDK 21 (`C:\Program Files\Eclipse Adoptium\jdk-21.0.13.10002-hotspot`) to fix Gradle 8.14 / Java 25 incompatibility.
-- **Pending:** Install Android 16 (API 36) + NDK `28.2.13676358` in Android Studio SDK Manager, then verify `flutter build apk --debug` / emulator run.
+- **Verified Android debug build (`flutter build apk --debug`):** Successfully built `build\app\outputs\flutter-apk\app-debug.apk` using Flutter `3.47.9` after:
+  - Migrating `lucide_icons` (`0.257.0`) → `lucide_icons_flutter` (`^4.0.5`) across `lib/` and replacing `LucideIcons.chrome` with `Icons.g_mobiledata` in `lib/screens/login_screen.dart`.
+  - Aligning `:tflite_flutter` Kotlin `jvmTarget` to `JVM_11` in `android/build.gradle.kts`.
+- **Pending:** Launch on `Medium_Phone_API_37.0` (or physical Android device) and begin Phase 2 (Auth, Security & Offline SOS fixes).
 
 ### 2026-12-10 (00:38–00:55 +0530)
 - **Installed Flutter SDK (`3.50.2`, Dart `3.14.2`):** Extracted to `C:\src\flutter` and added `C:\src\flutter\bin` to User `PATH`.

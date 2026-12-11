@@ -15,7 +15,7 @@ dependencies:
 
   # UI & Styling
   google_fonts: ^6.1.0
-  lucide_icons: ^0.257.0 # Using requested package
+  lucide_icons_flutter: ^4.0.5
   flutter_markdown: ^0.6.14
 
   # AI & Services

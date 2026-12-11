@@ -8,7 +8,7 @@ import 'responder/responder_main_scaffold.dart';
 import 'responder/pending_approval_screen.dart';
 import 'responder/rejected_screen.dart';
 import 'admin/admin_main_scaffold.dart';
-import 'package:lucide_icons/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 class AuthWrapper extends StatefulWidget {
   const AuthWrapper({super.key});

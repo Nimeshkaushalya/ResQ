@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:resq_flutter/data/first_aid_guide_data.dart';
 import 'package:resq_flutter/screens/first_aid_detail_screen.dart';
 import 'package:resq_flutter/services/speech_service.dart';

@@ -6,7 +6,7 @@ import 'package:resq_flutter/screens/admin/emergency_logs_screen.dart';
 import 'package:resq_flutter/screens/admin/online_responders_screen.dart';
 import 'package:resq_flutter/screens/admin/all_users_screen.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:lucide_icons/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'pending_approvals_screen.dart';
 
 class AdminDashboardScreen extends StatelessWidget {
