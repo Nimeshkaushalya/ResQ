@@ -1,0 +1,529 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: {userId} (Firebase Auth UID)
+    // Fields:
+    //   - uid: string (required, == userId, immutable)
+    //   - uniqueId: string (required, 1..32 chars, immutable)
+    //   - email: string (required, valid email, <= 254 chars, immutable)
+    //   - role: string (required, 'user' | 'emergency_responder' | 'admin'; immutable for non-admin)
+    //   - username: string (required, 1..100 chars)
+    //   - phoneNumber: string (optional, <= 30 chars)
+    //   - verificationStatus: string (required, 'approved' | 'pending' | 'rejected'; immutable for non-admin)
+    //   - verificationNote: string (optional, <= 1000 chars; admin-only)
+    //   - responderType: string | null (optional, <= 100 chars)
+    //   - documents: map (optional; keys in ['nicFront', 'nicBack', 'certificates'])
+    //   - documentsSubmitted: bool (optional)
+    //   - authMethod: string (optional, <= 30 chars)
+    //   - fcmToken: string (optional, <= 512 chars)
+    //   - currentLocation: map (optional; keys ['latitude', 'longitude', 'updatedAt'])
+    //   - isOnline: bool (optional)
+    //   - isAvailable: bool (optional)
+    //   - rating: number (optional, 0..5; server/admin-only)
+    //   - totalRatings: int (optional, >= 0; server/admin-only)
+    //   - totalResolved: int (optional, >= 0; server/admin-only)
+    //   - emergencyContacts: list (optional, <= 10 items)
+    //   - createdAt: timestamp (required, immutable)
+    //   - lastUpdated: timestamp (optional)
+    //
+    // Subcollection: users/{userId}/notifications/{notifId}
+    // Fields:
+    //   - title: string (required, 1..200 chars)
+    //   - body: string (required, 0..1000 chars)
+    //   - type: string (optional, <= 50 chars)
+    //   - isRead: bool (required)
+    //   - timestamp: timestamp (required, immutable)
+    //   - emergencyId: string (optional, <= 128 chars)
+    //
+    // Collection: emergencies
+    // Document ID: {emergencyId}
+    // Fields:
+    //   - orderId: string (required, 1..40 chars, immutable)
+    //   - userId: string (required, == request.auth.uid on create, immutable)
+    //   - userName: string (required, 1..100 chars)
+    //   - userPhone: string (required, 0..30 chars)
+    //   - emergencyType: string (required, 1..60 chars, immutable)
+    //   - description: string (required, 0..2000 chars, immutable)
+    //   - latitude: number (required, -90..90, immutable)
+    //   - longitude: number (required, -180..180, immutable)
+    //   - address: string (required, 0..500 chars, immutable)
+    //   - mediaUrls: list (required, <= 10 string URLs/paths <= 500 chars each, immutable)
+    //   - preferredResponderId: string | null (optional, <= 128 chars)
+    //   - aiAnalysis: string | null (optional, <= 5000 chars)
+    //   - status: string (required, 'pending' | 'accepted' | 'on_the_way' | 'arrived' | 'resolved' | 'completed' | 'cancelled')
+    //   - responderId: string | null (optional, <= 128 chars)
+    //   - rating: number | null (optional, 1..5)
+    //   - ratingComment: string | null (optional, <= 1000 chars)
+    //   - createdAt: timestamp (required, immutable)
+    //   - acceptedAt, resolvedAt, completedAt, cancelledAt, ratedAt: timestamp | null (optional)
+    //
+    // Collection: chats
+    // Document ID: {chatId}
+    // Fields:
+    //   - id: string (optional, <= 128 chars)
+    //   - emergencyId: string (required, 1..128 chars, immutable)
+    //   - userId: string (required, 1..128 chars, immutable)
+    //   - responderId: string (required, 1..128 chars, immutable)
+    //   - userName: string (required, 1..100 chars)
+    //   - responderName: string (required, 1..100 chars)
+    //   - responderType: string (required, 0..100 chars)
+    //   - createdAt: timestamp (required, immutable)
+    //   - lastMessage: string (required, 0..2000 chars)
+    //   - lastMessageTime: timestamp (required)
+    //   - isActive: bool (required)
+    //
+    // Subcollection: chats/{chatId}/messages/{messageId}
+    // Fields:
+    //   - senderId: string (required, == request.auth.uid or 'system')
+    //   - senderName: string (required, 1..100 chars)
+    //   - senderType: string (required, 'user' | 'responder' | 'system')
+    //   - text: string (required, 0..2000 chars)
+    //   - mediaUrl: string (required, 0..500 chars)
+    //   - mediaType: string (required, 'image' | 'video' | 'none')
+    //   - timestamp: timestamp (required, immutable)
+    //   - isRead: bool (required)
+    //
+    // Collection: ai_evaluations (admin read-only, server write-only)
+    // Collections: hospitals, police_stations, fire_stations (authenticated read-only)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Authority derived strictly from Firebase Auth custom claims (never client doc fields)
+    function isAdmin() {
+      return isAuthenticated() && request.auth.token.admin == true;
+    }
+
+    function isApprovedResponder() {
+      return isAuthenticated() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'emergency_responder' &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.verificationStatus == 'approved';
+    }
+
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == request.auth.uid;
+    }
+
+    function uidNotModified() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == resource.data.uid;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidEmail(email) {
+      return email is string &&
+        email.size() <= 254 &&
+        email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidOptionalString(data, field, minLen, maxLen) {
+      return !(field in data) ||
+        data[field] == null ||
+        (data[field] is string && data[field].size() >= minLen && data[field].size() <= maxLen);
+    }
+
+    function isValidOptionalBool(data, field) {
+      return !(field in data) || data[field] is bool;
+    }
+
+    function isValidOptionalTimestamp(data, field) {
+      return !(field in data) || data[field] == null || data[field] is timestamp;
+    }
+
+    function isValidLatLng(lat, lng) {
+      return lat is number && lat >= -90 && lat <= 90 &&
+        lng is number && lng >= -180 && lng <= 180;
+    }
+
+    function isValidDocumentsMap(docs) {
+      return docs is map &&
+        docs.keys().hasOnly(['nicFront', 'nicBack', 'certificates']) &&
+        isValidOptionalString(docs, 'nicFront', 1, 500) &&
+        isValidOptionalString(docs, 'nicBack', 1, 500) &&
+        (!('certificates' in docs) || (
+          docs.certificates is list &&
+          docs.certificates.size() <= 10 &&
+          (docs.certificates.size() == 0 || isValidString(docs.certificates[0], 1, 500))
+        ));
+    }
+
+    function isValidLocationMap(loc) {
+      return loc is map &&
+        loc.keys().hasOnly(['latitude', 'longitude', 'updatedAt']) &&
+        isValidLatLng(loc.latitude, loc.longitude) &&
+        (!('updatedAt' in loc) || loc.updatedAt is timestamp);
+    }
+
+    function isValidMediaList(urls) {
+      return urls is list &&
+        urls.size() <= 10 &&
+        (urls.size() == 0 || isValidString(urls[0], 1, 500));
+    }
+
+    // ===============================================================
+    // Domain Validators (Used in BOTH create and update)
+    // ===============================================================
+
+    function isValidUser(data, userId) {
+      let allowedFields = [
+        'uid', 'uniqueId', 'email', 'role', 'username', 'phoneNumber',
+        'verificationStatus', 'verificationNote', 'responderType',
+        'documents', 'documentsSubmitted', 'authMethod', 'fcmToken',
+        'currentLocation', 'isOnline', 'isAvailable',
+        'rating', 'totalRatings', 'totalResolved',
+        'emergencyContacts', 'createdAt', 'lastUpdated'
+      ];
+      return hasOnlyAllowedFields(allowedFields) &&
+        hasRequiredFields(['uid', 'uniqueId', 'email', 'role', 'username', 'verificationStatus', 'createdAt']) &&
+        data.uid == userId &&
+        isValidString(data.uniqueId, 1, 32) &&
+        isValidEmail(data.email) &&
+        data.role in ['user', 'emergency_responder', 'admin'] &&
+        isValidString(data.username, 1, 100) &&
+        isValidOptionalString(data, 'phoneNumber', 0, 30) &&
+        data.verificationStatus in ['approved', 'pending', 'rejected'] &&
+        isValidOptionalString(data, 'verificationNote', 0, 1000) &&
+        isValidOptionalString(data, 'responderType', 0, 100) &&
+        (!('documents' in data) || isValidDocumentsMap(data.documents)) &&
+        isValidOptionalBool(data, 'documentsSubmitted') &&
+        isValidOptionalString(data, 'authMethod', 0, 30) &&
+        isValidOptionalString(data, 'fcmToken', 0, 512) &&
+        (!('currentLocation' in data) || isValidLocationMap(data.currentLocation)) &&
+        isValidOptionalBool(data, 'isOnline') &&
+        isValidOptionalBool(data, 'isAvailable') &&
+        (!('rating' in data) || (data.rating is number && data.rating >= 0 && data.rating <= 5)) &&
+        (!('totalRatings' in data) || (data.totalRatings is int && data.totalRatings >= 0)) &&
+        (!('totalResolved' in data) || (data.totalResolved is int && data.totalResolved >= 0)) &&
+        (!('emergencyContacts' in data) || (data.emergencyContacts is list && data.emergencyContacts.size() <= 10)) &&
+        data.createdAt is timestamp &&
+        isValidOptionalTimestamp(data, 'lastUpdated');
+    }
+
+    function isValidNotification(data) {
+      return hasOnlyAllowedFields(['title', 'body', 'type', 'isRead', 'timestamp', 'emergencyId']) &&
+        hasRequiredFields(['title', 'body', 'isRead', 'timestamp']) &&
+        isValidString(data.title, 1, 200) &&
+        isValidString(data.body, 0, 1000) &&
+        isValidOptionalString(data, 'type', 0, 50) &&
+        data.isRead is bool &&
+        data.timestamp is timestamp &&
+        isValidOptionalString(data, 'emergencyId', 0, 128);
+    }
+
+    function isValidEmergency(data) {
+      let allowedFields = [
+        'orderId', 'userId', 'userName', 'userPhone', 'emergencyType',
+        'description', 'latitude', 'longitude', 'address', 'mediaUrls',
+        'preferredResponderId', 'aiAnalysis', 'status', 'responderId',
+        'rating', 'ratingComment', 'createdAt', 'acceptedAt',
+        'resolvedAt', 'completedAt', 'cancelledAt', 'ratedAt'
+      ];
+      return hasOnlyAllowedFields(allowedFields) &&
+        hasRequiredFields([
+          'orderId', 'userId', 'userName', 'userPhone', 'emergencyType',
+          'description', 'latitude', 'longitude', 'address', 'mediaUrls',
+          'status', 'createdAt'
+        ]) &&
+        isValidString(data.orderId, 1, 40) &&
+        isValidString(data.userId, 1, 128) &&
+        isValidString(data.userName, 1, 100) &&
+        isValidString(data.userPhone, 0, 30) &&
+        isValidString(data.emergencyType, 1, 60) &&
+        isValidString(data.description, 0, 2000) &&
+        isValidLatLng(data.latitude, data.longitude) &&
+        isValidString(data.address, 0, 500) &&
+        isValidMediaList(data.mediaUrls) &&
+        isValidOptionalString(data, 'preferredResponderId', 0, 128) &&
+        isValidOptionalString(data, 'aiAnalysis', 0, 5000) &&
+        data.status in ['pending', 'accepted', 'on_the_way', 'arrived', 'resolved', 'completed', 'cancelled'] &&
+        isValidOptionalString(data, 'responderId', 0, 128) &&
+        (!('rating' in data) || data.rating == null || (data.rating is number && data.rating >= 1 && data.rating <= 5)) &&
+        isValidOptionalString(data, 'ratingComment', 0, 1000) &&
+        data.createdAt is timestamp &&
+        isValidOptionalTimestamp(data, 'acceptedAt') &&
+        isValidOptionalTimestamp(data, 'resolvedAt') &&
+        isValidOptionalTimestamp(data, 'completedAt') &&
+        isValidOptionalTimestamp(data, 'cancelledAt') &&
+        isValidOptionalTimestamp(data, 'ratedAt');
+    }
+
+    function isValidEmergencyStatusTransition(prevStatus, nextStatus) {
+      return (prevStatus == 'accepted' && nextStatus in ['on_the_way', 'arrived', 'resolved', 'completed']) ||
+        (prevStatus == 'on_the_way' && nextStatus in ['arrived', 'resolved', 'completed']) ||
+        (prevStatus == 'arrived' && nextStatus in ['resolved', 'completed']);
+    }
+
+    function isValidChat(data) {
+      return hasOnlyAllowedFields([
+          'id', 'emergencyId', 'userId', 'responderId',
+          'userName', 'responderName', 'responderType',
+          'createdAt', 'lastMessage', 'lastMessageTime', 'isActive'
+        ]) &&
+        hasRequiredFields([
+          'emergencyId', 'userId', 'responderId',
+          'userName', 'responderName', 'responderType',
+          'createdAt', 'lastMessage', 'lastMessageTime', 'isActive'
+        ]) &&
+        isValidOptionalString(data, 'id', 1, 128) &&
+        isValidString(data.emergencyId, 1, 128) &&
+        isValidString(data.userId, 1, 128) &&
+        isValidString(data.responderId, 1, 128) &&
+        isValidString(data.userName, 1, 100) &&
+        isValidString(data.responderName, 1, 100) &&
+        isValidString(data.responderType, 0, 100) &&
+        data.createdAt is timestamp &&
+        isValidString(data.lastMessage, 0, 2000) &&
+        data.lastMessageTime is timestamp &&
+        data.isActive is bool;
+    }
+
+    function isValidChatMessage(data) {
+      return hasOnlyAllowedFields([
+          'senderId', 'senderName', 'senderType',
+          'text', 'mediaUrl', 'mediaType', 'timestamp', 'isRead'
+        ]) &&
+        hasRequiredFields([
+          'senderId', 'senderName', 'senderType',
+          'text', 'mediaUrl', 'mediaType', 'timestamp', 'isRead'
+        ]) &&
+        isValidString(data.senderId, 1, 128) &&
+        isValidString(data.senderName, 1, 100) &&
+        data.senderType in ['user', 'responder', 'system'] &&
+        isValidString(data.text, 0, 2000) &&
+        isValidString(data.mediaUrl, 0, 500) &&
+        data.mediaType in ['image', 'video', 'none'] &&
+        data.timestamp is timestamp &&
+        data.isRead is bool;
+    }
+
+    function isChatParticipant(chatId) {
+      let chatPath = /databases/$(database)/documents/chats/$(chatId);
+      return isAuthenticated() &&
+        exists(chatPath) &&
+        (get(chatPath).data.userId == request.auth.uid ||
+         get(chatPath).data.responderId == request.auth.uid);
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // 1. Users & Notifications
+    match /users/{userId} {
+      allow read: if isOwner(userId) ||
+        isAdmin() ||
+        (isAuthenticated() &&
+         resource.data.role == 'emergency_responder' &&
+         resource.data.verificationStatus == 'approved');
+
+      allow create: if isOwner(userId) &&
+        uidUnchanged() &&
+        isValidUser(request.resource.data, userId) &&
+        (
+          (request.resource.data.role == 'user' &&
+           request.resource.data.verificationStatus == 'approved') ||
+          (request.resource.data.role == 'emergency_responder' &&
+           request.resource.data.verificationStatus == 'pending')
+        ) &&
+        !('rating' in request.resource.data) &&
+        !('totalRatings' in request.resource.data) &&
+        !('totalResolved' in request.resource.data) &&
+        !('verificationNote' in request.resource.data);
+
+      allow update: if isValidUser(request.resource.data, userId) &&
+        uidNotModified() &&
+        areImmutableFieldsUnchanged(['uid', 'uniqueId', 'email', 'createdAt']) &&
+        (
+          // Admin can verify/reject responders and update verificationNote
+          isAdmin() ||
+          // Owner can update safe profile & live status fields only
+          (isOwner(userId) &&
+           areImmutableFieldsUnchanged([
+             'role', 'verificationStatus', 'verificationNote',
+             'rating', 'totalRatings', 'totalResolved'
+           ]))
+        );
+
+      allow delete: if isAdmin();
+
+      match /notifications/{notifId} {
+        allow read: if isOwner(userId) || isAdmin();
+
+        allow create: if (isOwner(userId) || isAdmin()) &&
+          exists(/databases/$(database)/documents/users/$(userId)) &&
+          isValidNotification(request.resource.data);
+
+        allow update: if isOwner(userId) &&
+          exists(/databases/$(database)/documents/users/$(userId)) &&
+          isValidNotification(request.resource.data) &&
+          areImmutableFieldsUnchanged(['title', 'body', 'type', 'timestamp', 'emergencyId']) &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isRead']);
+
+        allow delete: if isOwner(userId) || isAdmin();
+      }
+    }
+
+    // 2. Emergencies
+    match /emergencies/{emergencyId} {
+      allow read: if isAdmin() ||
+        (isAuthenticated() && resource.data.userId == request.auth.uid) ||
+        (isAuthenticated() && resource.data.responderId == request.auth.uid) ||
+        (isApprovedResponder() && resource.data.status == 'pending');
+
+      allow create: if isAuthenticated() &&
+        isValidEmergency(request.resource.data) &&
+        request.resource.data.userId == request.auth.uid &&
+        request.resource.data.status == 'pending' &&
+        (!('responderId' in request.resource.data) || request.resource.data.responderId == null) &&
+        (!('rating' in request.resource.data) || request.resource.data.rating == null);
+
+      allow update: if isValidEmergency(request.resource.data) &&
+        areImmutableFieldsUnchanged([
+          'orderId', 'userId', 'userName', 'userPhone',
+          'emergencyType', 'description', 'latitude', 'longitude',
+          'address', 'mediaUrls', 'preferredResponderId', 'aiAnalysis', 'createdAt'
+        ]) &&
+        (
+          isAdmin() ||
+          // Citizen owner: cancel while pending
+          (isAuthenticated() &&
+           resource.data.userId == request.auth.uid &&
+           resource.data.status == 'pending' &&
+           request.resource.data.status == 'cancelled' &&
+           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'cancelledAt'])) ||
+          // Citizen owner: submit initial rating once after resolution/completion
+          (isAuthenticated() &&
+           resource.data.userId == request.auth.uid &&
+           resource.data.status in ['resolved', 'completed'] &&
+           (!('rating' in resource.data) || resource.data.rating == null) &&
+           request.resource.data.rating is number &&
+           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['rating', 'ratingComment', 'ratedAt'])) ||
+          // Approved responder: accept pending emergency
+          (isApprovedResponder() &&
+           resource.data.status == 'pending' &&
+           request.resource.data.status == 'accepted' &&
+           request.resource.data.responderId == request.auth.uid &&
+           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'responderId', 'acceptedAt'])) ||
+          // Assigned approved responder: advance status
+          (isApprovedResponder() &&
+           resource.data.responderId == request.auth.uid &&
+           isValidEmergencyStatusTransition(resource.data.status, request.resource.data.status) &&
+           areImmutableFieldsUnchanged(['responderId', 'acceptedAt']) &&
+           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'resolvedAt', 'completedAt']))
+        );
+
+      allow delete: if false;
+    }
+
+    // 3. Chats & Messages
+    match /chats/{chatId} {
+      allow read: if isAdmin() ||
+        (isAuthenticated() &&
+         (resource.data.userId == request.auth.uid ||
+          resource.data.responderId == request.auth.uid));
+
+      allow create: if isAuthenticated() &&
+        isValidChat(request.resource.data) &&
+        (request.resource.data.userId == request.auth.uid ||
+         request.resource.data.responderId == request.auth.uid) &&
+        request.resource.data.isActive == true &&
+        exists(/databases/$(database)/documents/emergencies/$(request.resource.data.emergencyId));
+
+      allow update: if isValidChat(request.resource.data) &&
+        areImmutableFieldsUnchanged([
+          'id', 'emergencyId', 'userId', 'responderId',
+          'userName', 'responderName', 'responderType', 'createdAt'
+        ]) &&
+        (
+          isAdmin() ||
+          (isAuthenticated() &&
+           (resource.data.userId == request.auth.uid ||
+            resource.data.responderId == request.auth.uid) &&
+           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastMessage', 'lastMessageTime', 'isActive']))
+        );
+
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        allow read: if isAdmin() || isChatParticipant(chatId);
+
+        allow create: if isChatParticipant(chatId) &&
+          isValidChatMessage(request.resource.data) &&
+          (request.resource.data.senderId == request.auth.uid ||
+           (request.resource.data.senderId == 'system' &&
+            request.resource.data.senderType == 'system'));
+
+        allow update: if isChatParticipant(chatId) &&
+          isValidChatMessage(request.resource.data) &&
+          areImmutableFieldsUnchanged([
+            'senderId', 'senderName', 'senderType',
+            'text', 'mediaUrl', 'mediaType', 'timestamp'
+          ]) &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isRead']);
+
+        allow delete: if false;
+      }
+    }
+
+    // 4. AI Evaluations (Admin read-only, server write-only)
+    match /ai_evaluations/{evalId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    // 5. Public Emergency Facilities (Authenticated read-only)
+    match /hospitals/{docId} {
+      allow read: if isAuthenticated();
+      allow write: if false;
+    }
+
+    match /police_stations/{docId} {
+      allow read: if isAuthenticated();
+      allow write: if false;
+    }
+
+    match /fire_stations/{docId} {
+      allow read: if isAuthenticated();
+      allow write: if false;
+    }
+
+    // 6. Default Deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

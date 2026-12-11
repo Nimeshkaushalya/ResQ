@@ -110,7 +110,8 @@
   - [x] Unify `CompleteProfileScreen` + `AuthWrapper` and remove duplicate dialog in `LoginScreen`.
   - [x] Move confidential docs to private Firebase Storage (`SecureStorageService` + `storage.rules`).
   - [x] Fix transactional `_acceptRequest`, atomic `_updateStatus`, duplicate rating guard, offline SOS timeout fallback, GPS-null SOS fallback, and `signOut()`.
-  - [ ] Add `firestore.rules` + Custom Claims + move Gemini API key to Firebase Cloud Functions.
+  - [x] Authored `firestore.rules` and `firestore.indexes.json` (via `firestore-rules-author`).
+  - [ ] Align `LocationService` query (`verificationStatus == 'approved'`), set `admin` Custom Claim, move Gemini + `rating`/`totalResolved`/`ai_evaluations` writes to Firebase Cloud Functions, and deploy rules.
 - [ ] **Phase 3 — Smarter Storage-Efficient Offline AI Agent**
   - Layer 1: Deterministic ABCDE clinical triage engine + local SQLite/JSON WHO/Red Cross protocols (< 5 MB).
   - Layer 2: Quantized int8 TFLite injury classifier (~5–15 MB).
@@ -125,6 +126,9 @@
 ---
 
 ## 6. Session Log
+
+### 2026-12-11 (16:20 +0530 — on `dev` branch)
+- **Authored `firestore.rules` & `firestore.indexes.json`:** Added strict RBAC, schema validation, state-transition rules for `emergencies`/`chats`, admin-only `ai_evaluations`, and read-only station directories (`hospitals`, `police_stations`, `fire_stations`).
 
 ### 2026-12-11 (08:11 +0530 — on `dev` branch)
 - **Phase 2A (Auth & Private Storage):**
