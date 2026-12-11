@@ -7,6 +7,8 @@ import 'package:url_launcher/url_launcher.dart';
 class EmergencyService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   final FirebaseAuth _auth = FirebaseAuth.instance;
+  static DateTime? _lastSosAt;
+  static String? _lastSosOrderId;
 
 
   // Generate a random order ID (e.g., RESQ-938472)
@@ -31,6 +33,17 @@ class EmergencyService {
       final User? currentUser = _auth.currentUser;
       if (currentUser == null) {
         return {'success': false, 'message': 'User not authenticated.'};
+      }
+
+      // Prevent duplicate SOS submissions within a 30-second window.
+      if (emergencyType == 'SOS' &&
+          _lastSosAt != null &&
+          DateTime.now().difference(_lastSosAt!) < const Duration(seconds: 30)) {
+        return {
+          'success': true,
+          'message': 'SOS already transmitted ($_lastSosOrderId). Searching for responders...',
+          'orderId': _lastSosOrderId,
+        };
       }
 
 
@@ -78,9 +91,13 @@ class EmergencyService {
 
       // Create Document in Firestore; timeout ensures offline SOS triggers SMS fallback
       // instead of hanging indefinitely on Firestore offline persistence.
+      final idempotencyBucket = DateTime.now().millisecondsSinceEpoch ~/ 30000;
+      final idempotencyKey = '${currentUser.uid}_${emergencyType}_$idempotencyBucket';
+
       try {
-        await _firestore.collection('emergencies').add({
+        await _firestore.collection('emergencies').doc(idempotencyKey).set({
           'orderId': orderId,
+          'idempotencyKey': idempotencyKey,
           'userId': currentUser.uid,
           'userName': userName,
           'userPhone': userPhone,
@@ -96,14 +113,15 @@ class EmergencyService {
           'createdAt': FieldValue.serverTimestamp(),
         }).timeout(const Duration(seconds: 6));
 
-
         if (emergencyType == 'SOS') {
+          _lastSosAt = DateTime.now();
+          _lastSosOrderId = orderId;
           Future.delayed(const Duration(milliseconds: 500), () => triggerFallbackSMS());
         }
 
         return {
           'success': true,
-          'message': '🚨 SIGNAL SENT! Help is on the way.',
+          'message': '🚨 SIGNAL RECEIVED BY RESQ! Searching for nearby responders...',
           'orderId': orderId
         };
       } on TimeoutException {

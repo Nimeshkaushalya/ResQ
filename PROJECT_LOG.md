@@ -93,7 +93,9 @@
 
 ### AI & Testing
 - [ ] **Weak offline AI:** Static 5-class TFLite + hardcoded text; typo `'laseration'` in `OfflineAIService._getSpecificFirstAid`.
-- [ ] **Zero test coverage:** `test/widget_test.dart` only has a broken default smoke test.
+- [x] **Automated test suite (`flutter test`):** Added `test/clinical_triage_test.dart`, `test/theme_provider_test.dart`, and fixed `test/widget_test.dart` (8/8 tests passing).
+- [x] **Deterministic ABCDE safety engine & Guest First Aid:** Added `ClinicalTriageService` (`lib/services/clinical_triage_service.dart`) wired into `FirstAidScreen`, plus 1-tap Guest First Aid access on `LoginScreen`.
+- [x] **Cloud Functions scaffold:** Added `firebase.json` + `functions/` TypeScript scaffold (`firstAidChatProxy`, `getVerificationDocUrl`, `onEmergencyUpdated`) ready for local Emulator Suite & Blaze deployment.
 - [x] **Multi-language translations (`ThemeProvider`):** Expanded `lib/services/theme_provider.dart` (`English`, `සිංහල`, `தமிழ்`) to cover navigation tabs, Settings, Profile, Alerts, First Aid, Responder, and Admin labels, and wired `ThemeProvider` into `MainScaffold`, `SettingsScreen`, `ResponderMainScaffold`, and `AdminMainScaffold`.
 - [x] **Aligned `LocationService` & `OfflineAIService`:** Added `verificationStatus == 'approved'` filter to `LocationService` responder queries (ready for `firestore.rules`) and fixed `'laceration'` matching in `OfflineAIService`.
 - [ ] **Live `resq-826c0` Firestore rules mismatch:** Active rules (May 18, 2026) have `isApprovedResponder()` checking only `verificationStatus == 'approved'` (without `role == 'emergency_responder'`), plus open `users`/`emergencies`/`chats` read/write holes. Replaced in local `firestore.rules` (pending Cloud Functions + `LocationService` filter alignment before deploy).
@@ -129,6 +131,15 @@
 ---
 
 ## 6. Session Log
+
+### 2026-12-11 (22:55 +0530 — on `dev` branch)
+- **Backup Created:** Tagged and pushed `backup/pre-p0-2026-12-11` on GitHub (`origin`) before P0 work.
+- **Safety & Offline AI (`ClinicalTriageService` + Guest Access):**
+  - Created `lib/services/clinical_triage_service.dart` (deterministic ABCDE red-flag engine with EN/SI/TA keywords, `1990`/`119` escalation, and zero dosage hallucination).
+  - Wired `ClinicalTriageService` into `FirstAidScreen` ahead of `GeminiService` + added Guest First Aid Guides & AI Assistant buttons to `LoginScreen`.
+- **SOS Idempotency & Honest Status UX:** Updated `EmergencyService.submitEmergencyReport` with a 30s `idempotencyKey` and honest `"SIGNAL RECEIVED BY RESQ! Searching for nearby responders..."` status message.
+- **Automated Tests & Cloud Functions Scaffold:** Added `test/clinical_triage_test.dart`, `test/theme_provider_test.dart`, updated `test/widget_test.dart` (`flutter test`: 8/8 passing), and created `firebase.json` + `functions/` TypeScript scaffold.
+- **Verified:** `flutter analyze` (0 errors) and `flutter test` (8/8 passed).
 
 ### 2026-12-11 (22:25 +0530 — on `dev` branch)
 - **Translations & Rule Alignment:**

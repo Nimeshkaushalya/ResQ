@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:resq_flutter/services/auth_service.dart';
 import 'package:resq_flutter/screens/signup_screen.dart';
+import 'package:resq_flutter/screens/first_aid_guide_screen.dart';
+import 'package:resq_flutter/screens/first_aid_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -282,7 +284,61 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                 ),
 
-                const SizedBox(height: 48),
+                const SizedBox(height: 24),
+                // Guest Emergency First Aid Access (Never block critical guidance behind login)
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.7),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: const Color(0xFFDC2626).withValues(alpha: 0.25)),
+                  ),
+                  child: Column(
+                    children: [
+                      const Text(
+                        'Need urgent first-aid instructions right now?',
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF0F172A)),
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: () => Navigator.push(
+                                context,
+                                MaterialPageRoute(builder: (_) => const FirstAidGuideScreen()),
+                              ),
+                              icon: const Icon(LucideIcons.bookOpen, size: 16, color: Color(0xFFDC2626)),
+                              label: const Text('First Aid Guides', style: TextStyle(fontSize: 12, color: Color(0xFFDC2626))),
+                              style: OutlinedButton.styleFrom(
+                                side: const BorderSide(color: Color(0xFFDC2626)),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: () => Navigator.push(
+                                context,
+                                MaterialPageRoute(builder: (_) => const FirstAidScreen()),
+                              ),
+                              icon: const Icon(LucideIcons.heartPulse, size: 16, color: Color(0xFF0F172A)),
+                              label: const Text('AI Assistant', style: TextStyle(fontSize: 12, color: Color(0xFF0F172A))),
+                              style: OutlinedButton.styleFrom(
+                                side: BorderSide(color: Colors.grey.shade400),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+
+                const SizedBox(height: 24),
                 // Sign Up Link
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,

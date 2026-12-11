@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
+import 'package:resq_flutter/services/clinical_triage_service.dart';
 import 'package:resq_flutter/services/gemini_service.dart';
 import 'package:resq_flutter/types.dart'; // For ChatMessage model
 import 'package:resq_flutter/screens/photo_analysis_screen.dart' as resq_photo;
@@ -79,19 +80,28 @@ class _FirstAidScreenState extends State<FirstAidScreen> {
     _scrollToBottom();
 
     try {
-      final gemini = Provider.of<GeminiService>(context, listen: false);
-      
-      // Convert current messages to Gemini history format (Content)
-      // Exclude the message we just added (the last one) when passing to history
-      final history = _messages.take(_messages.length - 1).map((m) {
-        if (m.role == 'user') {
-          return Content.text(m.text);
-        } else {
-          return Content.model([TextPart(m.text)]);
-        }
-      }).toList();
+      // 1. Always run deterministic ABCDE red-flag check locally first (<5ms, works offline).
+      final triage = ClinicalTriageService().evaluate(userText);
+      String responseText;
 
-      final responseText = await gemini.getChatResponse(history, userText);
+      if (triage.isRedFlag) {
+        responseText = triage.formattedMarkdown;
+      } else {
+        final gemini = Provider.of<GeminiService>(context, listen: false);
+        final history = _messages.take(_messages.length - 1).map((m) {
+          if (m.role == 'user') {
+            return Content.text(m.text);
+          } else {
+            return Content.model([TextPart(m.text)]);
+          }
+        }).toList();
+
+        final aiReply = await gemini.getChatResponse(history, userText);
+        // If Gemini failed (e.g., offline), fall back to safe deterministic ABCDE checklist.
+        responseText = aiReply.startsWith('Network error.')
+            ? triage.formattedMarkdown
+            : aiReply;
+      }
 
       if (mounted) {
         setState(() {
@@ -104,12 +114,12 @@ class _FirstAidScreenState extends State<FirstAidScreen> {
         _scrollToBottom();
       }
     } catch (e) {
+      final fallback = ClinicalTriageService().evaluate(userText);
       if (mounted) {
         setState(() {
           _messages.add(ChatMessage(
               role: 'model',
-              text:
-                  "Error connecting to AI. Call emergency services immediately.",
+              text: fallback.formattedMarkdown,
               timestamp: DateTime.now().millisecondsSinceEpoch));
           _isLoading = false;
         });
