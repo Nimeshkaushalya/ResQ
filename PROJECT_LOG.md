@@ -132,6 +132,9 @@
 
 ## 6. Session Log
 
+### 2026-12-11 (23:40 +0530 — on `dev` branch)
+- **First-Aid Guide Illustrations:** Generated 6 flat-vector medical illustrations (`burn_step4_cover.jpg`, `bleed_step3_bandage.jpg`, `cpr_step3_breathing.jpg`, `fracture_step2_rice.jpg`, `snake_step4_immobilize.jpg`, `recovery_position.jpg`) and wired them into `lib/data/first_aid_guide_data.dart`.
+
 ### 2026-12-11 (22:55 +0530 — on `dev` branch)
 - **Backup Created:** Tagged and pushed `backup/pre-p0-2026-12-11` on GitHub (`origin`) before P0 work.
 - **Safety & Offline AI (`ClinicalTriageService` + Guest Access):**

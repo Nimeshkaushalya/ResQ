@@ -66,6 +66,7 @@ final List<FirstAidCategory> firstAidDatabase = [
       FirstAidStep(
         instruction:
             'Cover the burn with a layer of cling film. Put the cling film over the burn, rather than wrapping it around a limb. A clean clear plastic bag can be used for burns on your hand.',
+        imagePath: 'assets/images/first_aid/burn_step4_cover.jpg',
       ),
     ],
     warnings: [
@@ -103,6 +104,7 @@ final List<FirstAidCategory> firstAidDatabase = [
       FirstAidStep(
         instruction:
             'Firmly secure a dressing with a bandage to maintain pressure, but make sure it isn\'t so tight it cuts off circulation.',
+        imagePath: 'assets/images/first_aid/bleed_step3_bandage.jpg',
       ),
       FirstAidStep(
         instruction:
@@ -177,6 +179,7 @@ final List<FirstAidCategory> firstAidDatabase = [
       FirstAidStep(
         instruction:
             'Check breathing. Look, listen, and feel for normal breathing for no more than 10 seconds. If not breathing normally, call EMS immediately.',
+        imagePath: 'assets/images/first_aid/cpr_step3_breathing.jpg',
       ),
       FirstAidStep(
         instruction:
@@ -219,6 +222,7 @@ final List<FirstAidCategory> firstAidDatabase = [
       FirstAidStep(
         instruction:
             'If it is a suspected sprain, apply the RICE method: Rest, Ice (wrapped in cloth), Comfortable support (bandage), Elevation.',
+        imagePath: 'assets/images/first_aid/fracture_step2_rice.jpg',
       ),
       FirstAidStep(
         instruction:
@@ -262,6 +266,7 @@ final List<FirstAidCategory> firstAidDatabase = [
       FirstAidStep(
         instruction:
             'Apply a pressure immobilization bandage (if trained and appropriate for the region/snake type). Wrap firmly around the entire bitten limb, starting from the extremities towards the body. Add a splint to restrict movement entirely.',
+        imagePath: 'assets/images/first_aid/snake_step4_immobilize.jpg',
       ),
     ],
     dos: [
@@ -300,6 +305,7 @@ final List<FirstAidCategory> firstAidDatabase = [
       FirstAidStep(
         instruction:
             'Check their breathing. If they are not breathing normally, begin CPR.',
+        imagePath: 'assets/images/first_aid/cpr_step3_breathing.jpg',
       ),
       FirstAidStep(
         instruction:
@@ -379,6 +385,7 @@ final List<FirstAidCategory> firstAidDatabase = [
       FirstAidStep(
         instruction:
             'If they become unresponsive but are breathing normally, place them in the recovery position.',
+        imagePath: 'assets/images/first_aid/recovery_position.jpg',
       ),
     ],
     dos: [
