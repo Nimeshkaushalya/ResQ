@@ -37,7 +37,9 @@ class _MainScaffoldState extends State<MainScaffold> {
           setState(() => _currentIndex = index);
         },
         type: BottomNavigationBarType.fixed,
-        backgroundColor: Colors.white,
+        backgroundColor: Theme.of(context).brightness == Brightness.dark
+            ? const Color(0xFF0F172A)
+            : Colors.white,
         selectedItemColor: const Color(0xFFDC2626),
         unselectedItemColor: Colors.grey[500],
         showUnselectedLabels: true,
@@ -52,7 +54,7 @@ class _MainScaffoldState extends State<MainScaffold> {
           ),
           BottomNavigationBarItem(
             icon: Icon(LucideIcons.messageCircle),
-            label: 'Emergencies',
+            label: 'Alerts',
           ),
           BottomNavigationBarItem(
             icon: Icon(LucideIcons.heartPulse),

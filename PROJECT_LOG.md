@@ -127,6 +127,16 @@
 
 ## 6. Session Log
 
+### 2026-12-11 (22:15 +0530 — on `dev` branch)
+- **Screen & Lifecycle Polish (tested on `emulator-5554`):**
+  - `AuthWrapper`: Skip empty cache-only snapshot to prevent `CompleteProfileScreen` flash for existing users.
+  - `CompleteProfileScreen`: Show `COMPLETE PROFILE` for Citizens vs `SUBMIT VERIFICATION` for Responders.
+  - `MainScaffold`: Renamed truncated `Emergencies` tab to `Alerts` and added Dark Mode `BottomNavigationBar` background.
+  - `ProfileScreen`: Removed dead AppBar edit button (Medical Profile section already has `Edit`).
+  - `ResponderHomeScreen`: Stored and canceled `_statusSubscription` in `dispose()`.
+  - `ResponderMainScaffold` & `AdminMainScaffold`: Switched to `IndexedStack` so tab state/streams persist.
+  - `AdminDashboardScreen`: Wired top-right refresh button to show live-sync confirmation.
+
 ### 2026-12-11 (16:20 +0530 — on `dev` branch)
 - **Authored `firestore.rules` & `firestore.indexes.json`:** Added strict RBAC, schema validation, state-transition rules for `emergencies`/`chats`, admin-only `ai_evaluations`, and read-only station directories (`hospitals`, `police_stations`, `fire_stations`).
 

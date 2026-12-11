@@ -73,8 +73,9 @@ class _AuthWrapperState extends State<AuthWrapper> {
             }
 
             if (docSnapshot.connectionState == ConnectionState.active &&
-                (!docSnapshot.hasData ||
-                    !docSnapshot.data!.exists ||
+                docSnapshot.hasData &&
+                !docSnapshot.data!.metadata.isFromCache &&
+                (!docSnapshot.data!.exists ||
                     (docSnapshot.data!.data() as Map<String, dynamic>?)?['role'] == null)) {
               return CompleteProfileScreen(user: user);
             }

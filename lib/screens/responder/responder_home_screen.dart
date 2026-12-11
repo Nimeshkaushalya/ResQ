@@ -23,6 +23,7 @@ class ResponderHomeScreen extends StatefulWidget {
 
 class _ResponderHomeScreenState extends State<ResponderHomeScreen> {
   StreamSubscription<QuerySnapshot>? _emergenciesSubscription;
+  StreamSubscription<DocumentSnapshot>? _statusSubscription;
   bool _isInit = true;
   bool _isOnline = false;
   double _rating = 0.0;
@@ -61,7 +62,7 @@ class _ResponderHomeScreenState extends State<ResponderHomeScreen> {
   void _setupStatusListener() {
     final user = FirebaseAuth.instance.currentUser;
     if (user != null) {
-      FirebaseFirestore.instance.collection('users').doc(user.uid).snapshots().listen((doc) {
+      _statusSubscription = FirebaseFirestore.instance.collection('users').doc(user.uid).snapshots().listen((doc) {
         if (doc.exists && mounted) {
           setState(() {
             _isOnline = doc.data()?['isOnline'] ?? false;
@@ -89,6 +90,7 @@ class _ResponderHomeScreenState extends State<ResponderHomeScreen> {
   @override
   void dispose() {
     _emergenciesSubscription?.cancel();
+    _statusSubscription?.cancel();
     super.dispose();
   }
 

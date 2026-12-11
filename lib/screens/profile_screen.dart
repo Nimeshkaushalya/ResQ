@@ -91,12 +91,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
         backgroundColor: isDark ? const Color(0xFF0F172A) : Colors.white,
         foregroundColor: isDark ? Colors.white : const Color(0xFF0F172A),
         elevation: 0,
-        actions: [
-          IconButton(
-            icon: const Icon(LucideIcons.edit3, size: 20),
-            onPressed: () {},
-          ),
-        ],
       ),
       body: StreamBuilder<DocumentSnapshot>(
         stream: _authService.getUserStream(),
