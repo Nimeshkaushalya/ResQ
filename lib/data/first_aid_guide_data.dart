@@ -109,6 +109,7 @@ final List<FirstAidCategory> firstAidDatabase = [
       FirstAidStep(
         instruction:
             'If bleeding shows through the dressing, do not remove it, but add a second dressing on top.',
+        imagePath: 'assets/images/first_aid/w3.png',
       ),
     ],
     dos: [
@@ -147,6 +148,7 @@ final List<FirstAidCategory> firstAidDatabase = [
       FirstAidStep(
         instruction:
             'Alternate between 5 back blows and 5 abdominal thrusts until the object dislodges. Call EMS if it does not clear.',
+        imagePath: 'assets/images/first_aid/choke_step1.png',
       ),
     ],
     dos: [
@@ -194,6 +196,7 @@ final List<FirstAidCategory> firstAidDatabase = [
       FirstAidStep(
         instruction:
             'Continue the cycle of 30 compressions and 2 breaths until help arrives or they start breathing normally.',
+        imagePath: 'assets/images/first_aid/cr5.png',
       ),
     ],
     dos: [
@@ -227,10 +230,12 @@ final List<FirstAidCategory> firstAidDatabase = [
       FirstAidStep(
         instruction:
             'If it is a severe fracture (bone exposed or deformed), call EMS immediately. DO NOT move the limb.',
+        imagePath: 'assets/images/first_aid/fracture_step1.png',
       ),
       FirstAidStep(
         instruction:
             'If there is an open wound, cover it with a sterile dressing or clean cloth to stop bleeding and prevent infection.',
+        imagePath: 'assets/images/first_aid/w1.png',
       ),
     ],
     dos: [
