@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:resq_flutter/services/offline_model_manager.dart';
 import 'package:resq_flutter/services/theme_provider.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -15,6 +16,31 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
+  final OfflineModelManager _offlineModelManager = OfflineModelManager();
+  int _offlineAiBytes = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadOfflineAiUsage();
+  }
+
+  Future<void> _loadOfflineAiUsage() async {
+    final bytes = await _offlineModelManager.getDownloadedBytes();
+    if (mounted) {
+      setState(() => _offlineAiBytes = bytes);
+    }
+  }
+
+  Future<void> _clearOfflineAiCache() async {
+    await _offlineModelManager.clearDownloadedPacks();
+    await _loadOfflineAiUsage();
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Cleared downloaded offline AI cache.')),
+      );
+    }
+  }
   Future<void> _requestPermissions() async {
     Map<Permission, PermissionStatus> statuses = await [
       Permission.location,
@@ -234,6 +260,30 @@ class _SettingsScreenState extends State<SettingsScreen> {
               title: themeProvider.t('permissions'),
               subtitle: themeProvider.t('permissions_sub'),
               onTap: _requestPermissions,
+            ),
+
+            const SizedBox(height: 32),
+            _buildSectionHeader("Offline AI & Storage", isDark),
+            _buildSettingTile(
+              isDark: isDark,
+              icon: LucideIcons.cpu,
+              title: "ABCDE Triage & Injury AI",
+              subtitle: "Built-in offline safety engine (active)",
+              trailing: const Icon(LucideIcons.checkCircle, color: Colors.green, size: 18),
+              onTap: null,
+            ),
+            _buildSettingTile(
+              isDark: isDark,
+              icon: LucideIcons.hardDrive,
+              title: "Downloaded AI Packs",
+              subtitle: "Extra storage used: ${_offlineModelManager.formatBytes(_offlineAiBytes)}",
+              trailing: _offlineAiBytes > 0
+                  ? TextButton(
+                      onPressed: _clearOfflineAiCache,
+                      child: const Text('Clear', style: TextStyle(color: Color(0xFFDC2626))),
+                    )
+                  : const Text('0 MB', style: TextStyle(color: Colors.grey, fontSize: 12)),
+              onTap: _offlineAiBytes > 0 ? _clearOfflineAiCache : null,
             ),
 
             const SizedBox(height: 32),

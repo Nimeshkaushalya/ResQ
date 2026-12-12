@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart';
 import 'package:tflite_flutter/tflite_flutter.dart';
 import 'package:image/image.dart' as img;
+import 'clinical_triage_service.dart';
+import 'offline_model_manager.dart';
 
 // This function prepares the image before sending it to the AI model
 // It runs in the 'background' (isolate) so the app screen doesn't freeze
@@ -58,18 +60,33 @@ List<List<List<List<double>>>>? preprocessImage(Uint8List bytes) {
 
 // This class handles AI analysis when the user HAS NO INTERNET
 class OfflineAIService {
+  static const double _confidenceThreshold = 0.55;
+  final OfflineModelManager _modelManager = OfflineModelManager();
+  final ClinicalTriageService _clinicalTriage = ClinicalTriageService();
+
   Interpreter? _interpreter; // This is the AI engine
   List<String>? _labels;    // These are the names of the injuries (e.g. 'Burn', 'Fracture')
 
-  // Loads the model and labels from the assets folder into memory
+  // Loads downloaded custom model if present, otherwise falls back to bundled asset.
   Future<void> init() async {
     try {
+      final downloadedModel = await _modelManager.getDownloadedInjuryModel();
+      final downloadedLabels = await _modelManager.getDownloadedInjuryLabels();
+
+      if (downloadedModel != null && downloadedLabels != null) {
+        _interpreter = Interpreter.fromFile(downloadedModel);
+        final labelsData = await downloadedLabels.readAsString();
+        _labels = labelsData.split('\n').where((s) => s.trim().isNotEmpty).toList();
+        debugPrint('Loaded downloaded TFLite model with ${_labels!.length} labels');
+        return;
+      }
+
       _interpreter = await Interpreter.fromAsset('assets/ml/model.tflite');
       final labelsData = await rootBundle.loadString('assets/ml/labels.txt');
       _labels = labelsData.split('\n').where((s) => s.trim().isNotEmpty).toList();
-      print('TFLite Model loaded successfully with ${_labels!.length} labels');
+      debugPrint('Loaded bundled TFLite model with ${_labels!.length} labels');
     } catch (e) {
-      print('Error loading offline model: $e');
+      debugPrint('Error loading offline model: $e');
     }
   }
 
@@ -119,17 +136,23 @@ class OfflineAIService {
         detectedLabel = detectedLabel.substring(detectedLabel.indexOf(' ') + 1);
       }
 
-      // Get specific first aid steps based on the detected injury
-      String firstAidSteps = _getSpecificFirstAid(detectedLabel);
+      final bool lowConfidence = highestProb < _confidenceThreshold;
+      final String firstAidSteps = lowConfidence
+          ? _clinicalTriage.evaluate(emergencyHint ?? '').formattedMarkdown
+          : _getSpecificFirstAid(detectedLabel);
+
+      final String confidenceNote = lowConfidence
+          ? '\n⚠️ LOW CONFIDENCE (${(highestProb * 100).toStringAsFixed(1)}%): Image may be unclear. Showing safe ABCDE guidance—do not rely on AI alone.\n'
+          : '';
 
       return '''[OFFLINE ANALYSIS]
 Detected Incident: $detectedLabel
 Confidence Score: ${(highestProb * 100).toStringAsFixed(1)}%
-
+$confidenceNote
 $firstAidSteps
 
 ---
-IMPORTANT: This is an offline AI analysis. For a more accurate diagnosis, connect to the internet to use ResQ Online AI or consult a medical professional immediately.''';
+IMPORTANT: This is an offline AI analysis. If the injury is severe, call 1990 (Ambulance) or 119 immediately.''';
     } catch (e) {
       print("Offline Analysis Error: $e");
       return "Could not analyze incident offline.";

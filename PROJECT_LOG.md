@@ -117,10 +117,11 @@
   - [x] Fix transactional `_acceptRequest`, atomic `_updateStatus`, duplicate rating guard, offline SOS timeout fallback, GPS-null SOS fallback, and `signOut()`.
   - [x] Authored `firestore.rules` and `firestore.indexes.json` (via `firestore-rules-author`).
   - [ ] Align `LocationService` query (`verificationStatus == 'approved'`), set `admin` Custom Claim, move Gemini + `rating`/`totalResolved`/`ai_evaluations` writes to Firebase Cloud Functions, and deploy rules.
-- [ ] **Phase 3 — Smarter Storage-Efficient Offline AI Agent**
-  - Layer 1: Deterministic ABCDE clinical triage engine + local SQLite/JSON WHO/Red Cross protocols (< 5 MB).
-  - Layer 2: Quantized int8 TFLite injury classifier (~5–15 MB).
-  - Layer 3: Optional downloadable offline LLM pack (e.g., quantized Gemma 2B / Llama 3.2 1B via MediaPipe) with delete/manage option in Settings.
+- **Phase 3 — Smarter Storage-Efficient Offline AI Agent (In Progress on `dev`)**
+  - [x] Layer 1: Deterministic ABCDE clinical triage engine (`ClinicalTriageService`) + EN/SI/TA red-flag detection (< 5 MB).
+  - [x] Layer 2: Upgraded `OfflineAIService` with `< 55%` low-confidence safety fallback, on-device downloaded model support, and `ml_training/train_injury_classifier.py` (MobileNetV3Small + int8 TFLite export).
+  - [x] Layer 3 Storage Manager: `OfflineModelManager` + Settings UI for tracking & clearing downloaded AI packs.
+  - [ ] Host & test optional downloadable offline LLM pack after clinical validation.
 - [ ] **Phase 4 — Companion Web Portal (Hospitals, Police & Admins)**
   - Next.js / React or Flutter Web sharing the same Firebase backend.
   - Institution-backed verification (Hospitals/Police verify their own doctors, nurses, and officers).
@@ -131,6 +132,13 @@
 ---
 
 ## 6. Session Log
+
+### 2026-12-12 (12:40 +0530 — on `dev` branch)
+- **Phase 3 (Offline AI & Training Pipeline):**
+  - Added `ml_training/train_injury_classifier.py` + `ml_training/README.md` for training & exporting quantized MobileNetV3Small `.tflite` injury models from labeled image folders.
+  - Removed junk `assets/ml/__MACOSX` folder.
+  - Added `lib/services/offline_model_manager.dart` (streaming on-demand pack downloads + storage tracking + 1-tap clear) and wired it into `OfflineAIService` & `SettingsScreen`.
+  - Upgraded `OfflineAIService` with a `0.55` confidence threshold falling back to deterministic `ClinicalTriageService` ABCDE guidance.
 
 ### 2026-12-11 (23:40 +0530 — on `dev` branch)
 - **First-Aid Guide Illustrations:** Generated 6 flat-vector medical illustrations (`burn_step4_cover.jpg`, `bleed_step3_bandage.jpg`, `cpr_step3_breathing.jpg`, `fracture_step2_rice.jpg`, `snake_step4_immobilize.jpg`, `recovery_position.jpg`) and wired them into `lib/data/first_aid_guide_data.dart`.

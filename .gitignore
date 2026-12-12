@@ -44,3 +44,5 @@ report_assets/
 *.docx
 *.txt
 *.ascii
+# Widget Preview related
+.widget_preview/
