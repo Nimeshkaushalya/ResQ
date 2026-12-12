@@ -115,6 +115,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           String uniqueId = data['uniqueId'] ?? 'N/A';
           List<dynamic> conditions = data['medicalConditions'] ?? [];
           List<dynamic> contacts = data['emergencyContacts'] ?? [];
+          bool isBystanderHelper = data['isBystanderHelper'] ?? false;
 
           return SingleChildScrollView(
             padding: const EdgeInsets.all(20),
@@ -277,7 +278,35 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                     )),
 
-                const SizedBox(height: 40),
+                const SizedBox(height: 24),
+
+                // Community Bystander Helper Opt-in
+                Container(
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                  ),
+                  child: SwitchListTile(
+                    title: const Text(
+                      'Community Bystander Helper',
+                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                    ),
+                    subtitle: const Text(
+                      'Receive nearby public emergency alerts to assist before professionals arrive (no private medical data shared).',
+                      style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                    ),
+                    activeThumbColor: const Color(0xFFDC2626),
+                    value: isBystanderHelper,
+                    onChanged: (val) async {
+                      await _authService.updateUserProfile(data: {
+                        'isBystanderHelper': val,
+                      });
+                    },
+                  ),
+                ),
+
+                const SizedBox(height: 24),
 
                 // Other Actions
                 _buildActionItem(LucideIcons.history, "My Emergency Reports", () {

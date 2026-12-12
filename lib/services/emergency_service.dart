@@ -28,6 +28,10 @@ class EmergencyService {
     required List<String> mediaUrls,
     String? preferredResponderId,
     String? aiAnalysis,
+    int requiredProfessionals = 1,
+    int requiredBystanders = 0,
+    List<String> requestedCategories = const [],
+    bool alertBystanders = false,
   }) async {
     try {
       final User? currentUser = _auth.currentUser;
@@ -109,6 +113,15 @@ class EmergencyService {
           'mediaUrls': mediaUrls,
           'preferredResponderId': preferredResponderId,
           'aiAnalysis': aiAnalysis,
+          'requiredProfessionals': requiredProfessionals,
+          'acceptedProfessionalIds': <String>[],
+          'acceptedProfessionalCount': 0,
+          'requiredBystanders': alertBystanders ? (requiredBystanders > 0 ? requiredBystanders : 5) : 0,
+          'acceptedBystanderIds': <String>[],
+          'acceptedBystanderCount': 0,
+          'requestedCategories': requestedCategories,
+          'alertBystanders': alertBystanders,
+          'dispatchStatus': 'recruiting',
           'status': 'pending',
           'createdAt': FieldValue.serverTimestamp(),
         }).timeout(const Duration(seconds: 6));

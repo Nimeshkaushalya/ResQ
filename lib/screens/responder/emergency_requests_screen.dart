@@ -114,6 +114,10 @@ class EmergencyRequestsScreen extends StatelessWidget {
     }
 
     String locationText = data['address'] ?? 'Location attached';
+    final int requiredPros = (data['requiredProfessionals'] as num?)?.toInt() ?? 1;
+    final int acceptedPros = (data['acceptedProfessionalCount'] as num?)?.toInt() ?? 0;
+    final List<String> requestedAgencies =
+        List<String>.from(data['requestedCategories'] ?? const []);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 20),
@@ -169,6 +173,24 @@ class EmergencyRequestsScreen extends StatelessWidget {
                             letterSpacing: 0.5,
                           ),
                         ),
+                        if (requiredPros > 1) ...[
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: Colors.orange.withValues(alpha: 0.15),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Text(
+                              '$acceptedPros/$requiredPros units',
+                              style: const TextStyle(
+                                color: Colors.deepOrange,
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                     Container(
@@ -189,6 +211,17 @@ class EmergencyRequestsScreen extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 16),
+                if (requestedAgencies.isNotEmpty) ...[
+                  Text(
+                    'Agencies: ${requestedAgencies.join(' • ')}',
+                    style: const TextStyle(
+                      color: Color(0xFFDC2626),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                ],
                 // Emergency Detail Section
                 Container(
                   width: double.infinity,

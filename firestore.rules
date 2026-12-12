@@ -25,6 +25,7 @@ service cloud.firestore {
     //   - currentLocation: map (optional; keys ['latitude', 'longitude', 'updatedAt'])
     //   - isOnline: bool (optional)
     //   - isAvailable: bool (optional)
+    //   - isBystanderHelper: bool (optional)
     //   - rating: number (optional, 0..5; server/admin-only)
     //   - totalRatings: int (optional, >= 0; server/admin-only)
     //   - totalResolved: int (optional, >= 0; server/admin-only)
@@ -58,6 +59,16 @@ service cloud.firestore {
     //   - aiAnalysis: string | null (optional, <= 5000 chars)
     //   - status: string (required, 'pending' | 'accepted' | 'on_the_way' | 'arrived' | 'resolved' | 'completed' | 'cancelled')
     //   - responderId: string | null (optional, <= 128 chars)
+    //   - idempotencyKey: string | null (optional, <= 128 chars, immutable)
+    //   - requiredProfessionals: int | null (optional, 1..50, immutable)
+    //   - acceptedProfessionalIds: list (optional, <= 50 UID strings, initially empty)
+    //   - acceptedProfessionalCount: int (optional, 0..50, initially 0)
+    //   - requiredBystanders: int | null (optional, 0..50, immutable)
+    //   - acceptedBystanderIds: list (optional, <= 50 UID strings, initially empty)
+    //   - acceptedBystanderCount: int (optional, 0..50, initially 0)
+    //   - requestedCategories: list (optional, <= 20 strings <= 60 chars each, immutable)
+    //   - alertBystanders: bool (optional, immutable)
+    //   - dispatchStatus: string | null (optional, 'recruiting' | 'filled')
     //   - rating: number | null (optional, 1..5)
     //   - ratingComment: string | null (optional, <= 1000 chars)
     //   - createdAt: timestamp (required, immutable)
@@ -194,6 +205,18 @@ service cloud.firestore {
         (urls.size() == 0 || isValidString(urls[0], 1, 500));
     }
 
+    function isValidUidList(ids, maxSize) {
+      return ids is list &&
+        ids.size() <= maxSize &&
+        (ids.size() == 0 || isValidString(ids[0], 1, 128));
+    }
+
+    function isValidCategoryList(categories) {
+      return categories is list &&
+        categories.size() <= 20 &&
+        (categories.size() == 0 || isValidString(categories[0], 1, 60));
+    }
+
     // ===============================================================
     // Domain Validators (Used in BOTH create and update)
     // ===============================================================
@@ -203,7 +226,7 @@ service cloud.firestore {
         'uid', 'uniqueId', 'email', 'role', 'username', 'phoneNumber',
         'verificationStatus', 'verificationNote', 'responderType',
         'documents', 'documentsSubmitted', 'authMethod', 'fcmToken',
-        'currentLocation', 'isOnline', 'isAvailable',
+        'currentLocation', 'isOnline', 'isAvailable', 'isBystanderHelper',
         'rating', 'totalRatings', 'totalResolved',
         'emergencyContacts', 'createdAt', 'lastUpdated'
       ];
@@ -225,6 +248,7 @@ service cloud.firestore {
         (!('currentLocation' in data) || isValidLocationMap(data.currentLocation)) &&
         isValidOptionalBool(data, 'isOnline') &&
         isValidOptionalBool(data, 'isAvailable') &&
+        isValidOptionalBool(data, 'isBystanderHelper') &&
         (!('rating' in data) || (data.rating is number && data.rating >= 0 && data.rating <= 5)) &&
         (!('totalRatings' in data) || (data.totalRatings is int && data.totalRatings >= 0)) &&
         (!('totalResolved' in data) || (data.totalResolved is int && data.totalResolved >= 0)) &&
@@ -249,7 +273,10 @@ service cloud.firestore {
         'orderId', 'userId', 'userName', 'userPhone', 'emergencyType',
         'description', 'latitude', 'longitude', 'address', 'mediaUrls',
         'preferredResponderId', 'aiAnalysis', 'status', 'responderId',
-        'rating', 'ratingComment', 'createdAt', 'acceptedAt',
+        'idempotencyKey', 'requiredProfessionals', 'acceptedProfessionalIds',
+        'acceptedProfessionalCount', 'requiredBystanders', 'acceptedBystanderIds',
+        'acceptedBystanderCount', 'requestedCategories', 'alertBystanders',
+        'dispatchStatus', 'rating', 'ratingComment', 'createdAt', 'acceptedAt',
         'resolvedAt', 'completedAt', 'cancelledAt', 'ratedAt'
       ];
       return hasOnlyAllowedFields(allowedFields) &&
@@ -271,6 +298,18 @@ service cloud.firestore {
         isValidOptionalString(data, 'aiAnalysis', 0, 5000) &&
         data.status in ['pending', 'accepted', 'on_the_way', 'arrived', 'resolved', 'completed', 'cancelled'] &&
         isValidOptionalString(data, 'responderId', 0, 128) &&
+        isValidOptionalString(data, 'idempotencyKey', 0, 128) &&
+        (!('requiredProfessionals' in data) || data.requiredProfessionals == null || (data.requiredProfessionals is int && data.requiredProfessionals >= 1 && data.requiredProfessionals <= 50)) &&
+        (!('acceptedProfessionalIds' in data) || isValidUidList(data.acceptedProfessionalIds, 50)) &&
+        (!('acceptedProfessionalCount' in data) || (data.acceptedProfessionalCount is int && data.acceptedProfessionalCount >= 0 && data.acceptedProfessionalCount <= 50)) &&
+        (!('acceptedProfessionalIds' in data) || !('acceptedProfessionalCount' in data) || data.acceptedProfessionalCount == data.acceptedProfessionalIds.size()) &&
+        (!('requiredBystanders' in data) || data.requiredBystanders == null || (data.requiredBystanders is int && data.requiredBystanders >= 0 && data.requiredBystanders <= 50)) &&
+        (!('acceptedBystanderIds' in data) || isValidUidList(data.acceptedBystanderIds, 50)) &&
+        (!('acceptedBystanderCount' in data) || (data.acceptedBystanderCount is int && data.acceptedBystanderCount >= 0 && data.acceptedBystanderCount <= 50)) &&
+        (!('acceptedBystanderIds' in data) || !('acceptedBystanderCount' in data) || data.acceptedBystanderCount == data.acceptedBystanderIds.size()) &&
+        (!('requestedCategories' in data) || isValidCategoryList(data.requestedCategories)) &&
+        isValidOptionalBool(data, 'alertBystanders') &&
+        (!('dispatchStatus' in data) || data.dispatchStatus == null || data.dispatchStatus in ['recruiting', 'filled']) &&
         (!('rating' in data) || data.rating == null || (data.rating is number && data.rating >= 1 && data.rating <= 5)) &&
         isValidOptionalString(data, 'ratingComment', 0, 1000) &&
         data.createdAt is timestamp &&
@@ -279,6 +318,68 @@ service cloud.firestore {
         isValidOptionalTimestamp(data, 'completedAt') &&
         isValidOptionalTimestamp(data, 'cancelledAt') &&
         isValidOptionalTimestamp(data, 'ratedAt');
+    }
+
+    function isAllProfessionalSlotsFilled(resData, newCount) {
+      return ((!('requiredProfessionals' in resData) || resData.requiredProfessionals == null) && newCount >= 1) ||
+        ('requiredProfessionals' in resData && resData.requiredProfessionals is int && newCount >= resData.requiredProfessionals);
+    }
+
+    function isAssignedProfessional(resData) {
+      return isAuthenticated() &&
+        (resData.get('responderId', null) == request.auth.uid ||
+         (resData.get('acceptedProfessionalIds', []) is list &&
+          request.auth.uid in resData.get('acceptedProfessionalIds', [])));
+    }
+
+    function isValidMultiResponderAccept() {
+      let prevIds = resource.data.get('acceptedProfessionalIds', []);
+      let prevCount = resource.data.get('acceptedProfessionalCount', 0);
+      let prevResponderNull = !('responderId' in resource.data) || resource.data.responderId == null;
+      let prevAcceptedAtNull = !('acceptedAt' in resource.data) || resource.data.acceptedAt == null;
+
+      return resource.data.status == 'pending' &&
+        'acceptedProfessionalIds' in request.resource.data &&
+        'acceptedProfessionalCount' in request.resource.data &&
+        prevIds is list &&
+        prevCount is int &&
+        request.resource.data.acceptedProfessionalIds is list &&
+        request.resource.data.acceptedProfessionalCount is int &&
+        !(request.auth.uid in prevIds) &&
+        request.auth.uid in request.resource.data.acceptedProfessionalIds &&
+        request.resource.data.acceptedProfessionalIds.hasAll(prevIds) &&
+        request.resource.data.acceptedProfessionalIds.size() == prevIds.size() + 1 &&
+        request.resource.data.acceptedProfessionalCount == prevCount + 1 &&
+        request.resource.data.acceptedProfessionalCount == request.resource.data.acceptedProfessionalIds.size() &&
+        (
+          (prevResponderNull &&
+           'responderId' in request.resource.data &&
+           request.resource.data.responderId == request.auth.uid) ||
+          (!prevResponderNull &&
+           'responderId' in request.resource.data &&
+           request.resource.data.responderId == resource.data.responderId)
+        ) &&
+        (
+          (prevAcceptedAtNull &&
+           'acceptedAt' in request.resource.data &&
+           request.resource.data.acceptedAt is timestamp) ||
+          (!prevAcceptedAtNull &&
+           'acceptedAt' in request.resource.data &&
+           request.resource.data.acceptedAt == resource.data.acceptedAt)
+        ) &&
+        (
+          (isAllProfessionalSlotsFilled(resource.data, request.resource.data.acceptedProfessionalCount) &&
+           request.resource.data.status == 'accepted' &&
+           (!('dispatchStatus' in request.resource.data) || request.resource.data.dispatchStatus == 'filled')) ||
+          (!isAllProfessionalSlotsFilled(resource.data, request.resource.data.acceptedProfessionalCount) &&
+           request.resource.data.status == 'pending' &&
+           'dispatchStatus' in request.resource.data &&
+           request.resource.data.dispatchStatus == 'recruiting')
+        ) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'responderId', 'acceptedAt',
+          'acceptedProfessionalIds', 'acceptedProfessionalCount', 'dispatchStatus'
+        ]);
     }
 
     function isValidEmergencyStatusTransition(prevStatus, nextStatus) {
@@ -401,7 +502,7 @@ service cloud.firestore {
     match /emergencies/{emergencyId} {
       allow read: if isAdmin() ||
         (isAuthenticated() && resource.data.userId == request.auth.uid) ||
-        (isAuthenticated() && resource.data.responderId == request.auth.uid) ||
+        isAssignedProfessional(resource.data) ||
         (isApprovedResponder() && resource.data.status == 'pending');
 
       allow create: if isAuthenticated() &&
@@ -409,13 +510,20 @@ service cloud.firestore {
         request.resource.data.userId == request.auth.uid &&
         request.resource.data.status == 'pending' &&
         (!('responderId' in request.resource.data) || request.resource.data.responderId == null) &&
+        (!('acceptedProfessionalIds' in request.resource.data) || request.resource.data.acceptedProfessionalIds.size() == 0) &&
+        (!('acceptedProfessionalCount' in request.resource.data) || request.resource.data.acceptedProfessionalCount == 0) &&
+        (!('acceptedBystanderIds' in request.resource.data) || request.resource.data.acceptedBystanderIds.size() == 0) &&
+        (!('acceptedBystanderCount' in request.resource.data) || request.resource.data.acceptedBystanderCount == 0) &&
+        (!('dispatchStatus' in request.resource.data) || request.resource.data.dispatchStatus == null || request.resource.data.dispatchStatus == 'recruiting') &&
         (!('rating' in request.resource.data) || request.resource.data.rating == null);
 
       allow update: if isValidEmergency(request.resource.data) &&
         areImmutableFieldsUnchanged([
           'orderId', 'userId', 'userName', 'userPhone',
           'emergencyType', 'description', 'latitude', 'longitude',
-          'address', 'mediaUrls', 'preferredResponderId', 'aiAnalysis', 'createdAt'
+          'address', 'mediaUrls', 'preferredResponderId', 'aiAnalysis',
+          'idempotencyKey', 'requiredProfessionals', 'requiredBystanders',
+          'requestedCategories', 'alertBystanders', 'createdAt'
         ]) &&
         (
           isAdmin() ||
@@ -432,17 +540,23 @@ service cloud.firestore {
            (!('rating' in resource.data) || resource.data.rating == null) &&
            request.resource.data.rating is number &&
            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['rating', 'ratingComment', 'ratedAt'])) ||
-          // Approved responder: accept pending emergency
+          // Approved responder: multi-slot accept while pending
+          (isApprovedResponder() && isValidMultiResponderAccept()) ||
+          // Approved responder: accept pending emergency (legacy single-responder)
           (isApprovedResponder() &&
            resource.data.status == 'pending' &&
+           (!('requiredProfessionals' in resource.data) || resource.data.requiredProfessionals == null || resource.data.requiredProfessionals == 1) &&
            request.resource.data.status == 'accepted' &&
            request.resource.data.responderId == request.auth.uid &&
            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'responderId', 'acceptedAt'])) ||
           // Assigned approved responder: advance status
           (isApprovedResponder() &&
-           resource.data.responderId == request.auth.uid &&
+           isAssignedProfessional(resource.data) &&
            isValidEmergencyStatusTransition(resource.data.status, request.resource.data.status) &&
-           areImmutableFieldsUnchanged(['responderId', 'acceptedAt']) &&
+           areImmutableFieldsUnchanged([
+             'responderId', 'acceptedAt', 'acceptedProfessionalIds',
+             'acceptedProfessionalCount', 'dispatchStatus'
+           ]) &&
            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'resolvedAt', 'completedAt']))
         );
 

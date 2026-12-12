@@ -58,20 +58,38 @@ class _RequestDetailScreenState extends State<RequestDetailScreen> {
           .collection('emergencies')
           .doc(widget.requestId);
 
-      // Atomic transaction prevents two responders from accepting the same SOS.
+      // Atomic transaction supports both single-unit and multi-unit emergencies.
       await FirebaseFirestore.instance.runTransaction((transaction) async {
         final snapshot = await transaction.get(docRef);
         if (!snapshot.exists) {
           throw Exception('Emergency request no longer exists.');
         }
-        final currentStatus = snapshot.data()?['status'];
+        final data = snapshot.data() ?? {};
+        final currentStatus = data['status'];
         if (currentStatus != 'pending') {
-          throw Exception('This request has already been accepted by another responder.');
+          throw Exception('This request is no longer recruiting responders.');
         }
+
+        final int requiredPros = (data['requiredProfessionals'] as num?)?.toInt() ?? 1;
+        final List<String> acceptedIds =
+            List<String>.from(data['acceptedProfessionalIds'] ?? const []);
+        if (acceptedIds.contains(user.uid)) {
+          throw Exception('You have already accepted this emergency.');
+        }
+        if (acceptedIds.length >= requiredPros) {
+          throw Exception('All required responder slots are already filled.');
+        }
+
+        final updatedIds = [...acceptedIds, user.uid];
+        final bool allFilled = updatedIds.length >= requiredPros;
+
         transaction.update(docRef, {
-          'status': 'accepted',
-          'responderId': user.uid,
-          'acceptedAt': FieldValue.serverTimestamp(),
+          'acceptedProfessionalIds': updatedIds,
+          'acceptedProfessionalCount': updatedIds.length,
+          if (data['responderId'] == null) 'responderId': user.uid,
+          if (data['acceptedAt'] == null) 'acceptedAt': FieldValue.serverTimestamp(),
+          'dispatchStatus': allFilled ? 'filled' : 'recruiting',
+          if (allFilled) 'status': 'accepted',
         });
       });
 

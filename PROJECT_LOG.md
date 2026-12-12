@@ -133,6 +133,14 @@
 
 ## 6. Session Log
 
+### 2026-12-12 (13:05 +0530 — on `dev` branch)
+- **Multi-Responder & Community Bystander Dispatch:**
+  - `lib/data/responder_types.dart`: Separated `professionalCategories` (including `Army`) from `Volunteer` / `Other`.
+  - `lib/screens/profile_screen.dart`: Added `Community Bystander Helper` opt-in toggle (`isBystanderHelper` on `users/{uid}`).
+  - `lib/screens/report_screen.dart` & `lib/services/emergency_service.dart`: Added unit-count presets (`1`, `3`, `5`, `10+ Mass Casualty`), multi-select agency chips, and `Alert Nearby Community Bystanders` toggle (`requiredProfessionals`, `acceptedProfessionalIds`, `acceptedProfessionalCount`, `requiredBystanders`, `requestedCategories`, `alertBystanders`, `dispatchStatus`).
+  - `lib/screens/responder/request_detail_screen.dart` & `emergency_requests_screen.dart`: Transactional multi-slot accept (`acceptedProfessionalIds` + `acceptedProfessionalCount`, only setting `status: 'accepted'` / `dispatchStatus: 'filled'` when all requested units accept) and `X/Y units` + agency badges on the feed.
+  - `firestore.rules`: Updated via `firestore-rules-author` to validate `isBystanderHelper` and multi-responder slot accounting.
+
 ### 2026-12-12 (12:40 +0530 — on `dev` branch)
 - **Phase 3 (Offline AI & Training Pipeline):**
   - Added `ml_training/train_injury_classifier.py` + `ml_training/README.md` for training & exporting quantized MobileNetV3Small `.tflite` injury models from labeled image folders.

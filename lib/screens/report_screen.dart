@@ -4,6 +4,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
+import 'package:resq_flutter/data/responder_types.dart';
 import 'package:resq_flutter/services/gemini_service.dart';
 import 'package:resq_flutter/services/cloudinary_service.dart';
 import 'package:resq_flutter/services/emergency_service.dart';
@@ -34,6 +35,9 @@ class _ReportScreenState extends State<ReportScreen> {
   final CloudinaryService _cloudinaryService = CloudinaryService();
   String? _uploadedMediaUrl;
   String? _aiAnalysis;
+  int _requiredProfessionals = 1;
+  bool _alertBystanders = false;
+  final Set<String> _selectedAgencies = {};
 
   late stt.SpeechToText _speech;
   bool _isListening = false;
@@ -160,6 +164,9 @@ class _ReportScreenState extends State<ReportScreen> {
         mediaUrls: _uploadedMediaUrl != null ? [_uploadedMediaUrl!] : [],
         preferredResponderId: widget.preSelectedResponderId,
         aiAnalysis: _aiAnalysis,
+        requiredProfessionals: _requiredProfessionals,
+        requestedCategories: _selectedAgencies.toList(),
+        alertBystanders: _alertBystanders,
       );
 
       if (response['success'] == true) {
@@ -211,6 +218,10 @@ class _ReportScreenState extends State<ReportScreen> {
                   _buildSectionTitle("Description", isDark),
                   const SizedBox(height: 8),
                   _buildDescriptionField(isDark),
+                  const SizedBox(height: 24),
+                  _buildSectionTitle("Units & Help Needed", isDark),
+                  const SizedBox(height: 8),
+                  _buildMultiResponderCard(isDark),
                   const SizedBox(height: 24),
                   _buildWarningCard(isDark),
                 ],
@@ -338,6 +349,95 @@ class _ReportScreenState extends State<ReportScreen> {
           icon: Icon(_isListening ? LucideIcons.mic : LucideIcons.mic, color: _isListening ? Colors.red : Colors.grey),
           onPressed: _listen,
         ),
+      ),
+    );
+  }
+
+  Widget _buildMultiResponderCard(bool isDark) {
+    const presets = [1, 3, 5, 10];
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF0F172A) : Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: isDark ? Colors.white10 : Colors.grey.shade200),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Professional Responders Needed',
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
+              fontSize: 13,
+              color: isDark ? Colors.white : const Color(0xFF0F172A),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            children: presets.map((count) {
+              final selected = _requiredProfessionals == count;
+              return ChoiceChip(
+                label: Text(count == 10 ? '10+ (Mass Casualty)' : '$count'),
+                selected: selected,
+                selectedColor: const Color(0xFFDC2626).withValues(alpha: 0.15),
+                labelStyle: TextStyle(
+                  color: selected ? const Color(0xFFDC2626) : (isDark ? Colors.white70 : Colors.black87),
+                  fontWeight: selected ? FontWeight.bold : FontWeight.normal,
+                  fontSize: 12,
+                ),
+                onSelected: (_) => setState(() => _requiredProfessionals = count),
+              );
+            }).toList(),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            'Agencies Required (optional)',
+            style: TextStyle(
+              fontWeight: FontWeight.w600,
+              fontSize: 12,
+              color: isDark ? Colors.grey.shade300 : Colors.grey.shade700,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            children: professionalCategories.map((agency) {
+              final selected = _selectedAgencies.contains(agency);
+              return FilterChip(
+                label: Text(agency, style: const TextStyle(fontSize: 11)),
+                selected: selected,
+                selectedColor: const Color(0xFFDC2626).withValues(alpha: 0.15),
+                onSelected: (val) {
+                  setState(() {
+                    if (val) {
+                      _selectedAgencies.add(agency);
+                    } else {
+                      _selectedAgencies.remove(agency);
+                    }
+                  });
+                },
+              );
+            }).toList(),
+          ),
+          const Divider(height: 20),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text(
+              'Alert Nearby Community Bystanders',
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+            ),
+            subtitle: const Text(
+              'Ask nearby opted-in helpers to assist on scene (no private medical info shared)',
+              style: TextStyle(fontSize: 11, color: Colors.grey),
+            ),
+            activeThumbColor: const Color(0xFFDC2626),
+            value: _alertBystanders,
+            onChanged: (val) => setState(() => _alertBystanders = val),
+          ),
+        ],
       ),
     );
   }
