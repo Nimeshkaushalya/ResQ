@@ -126,12 +126,18 @@
   - Next.js / React or Flutter Web sharing the same Firebase backend.
   - Institution-backed verification (Hospitals/Police verify their own doctors, nurses, and officers).
   - Live dispatch map, ambulance/responder tracking, and incoming ER triage feed.
-- [ ] **Phase 5 — Startup & Polish (`SplashPage`)**
-  - Custom `SplashPage` matching ResQ theme (`#DC2626` / `app logo.png`), running non-blocking startup init (`Firebase`, `OfflineAIService`, `NotificationService`) with a fast timeout fallback so emergency SOS access is never delayed.
+- [x] **Phase 5 — Startup & Polish (`SplashPage`)**
+  - Custom `SplashPage` (`lib/screens/splash_page.dart`) matching ResQ theme (`#DC2626` / `app logo.png`), running non-blocking startup init (`NotificationService`, `OfflineAIService`) with a `2.5s` timeout fallback so emergency SOS access is never delayed. Verified via `test/splash_page_test.dart`.
 
 ---
 
 ## 6. Session Log
+
+### 2026-12-13 (23:10 +0530 — on `dev` branch)
+- **Phase 5 (`SplashPage`):**
+  - Created `lib/screens/splash_page.dart` (pulsing ResQ logo, light/dark `ThemeProvider` support, 900ms min display, 2.5s max timeout for non-blocking `NotificationService` & `OfflineAIService` init).
+  - Wired `SplashPage` as `home` in `lib/main.dart` and added `test/splash_page_test.dart`.
+- **Phase 4 (Separate Web Portal Repo):** Created `C:\Projects\resq-web-portal` (Next.js + TypeScript + Firebase + Leaflet/OSM) sharing Firebase project `resq-826c0`.
 
 ### 2026-12-12 (13:05 +0530 — on `dev` branch)
 - **Multi-Responder & Community Bystander Dispatch:**

@@ -4,7 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
-import 'package:resq_flutter/screens/auth_wrapper.dart';
+import 'package:resq_flutter/screens/splash_page.dart';
 import 'package:resq_flutter/services/gemini_service.dart';
 import 'package:resq_flutter/services/notification_service.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
@@ -27,11 +27,7 @@ void main() async {
     cacheSizeBytes: Settings.CACHE_SIZE_UNLIMITED,
   );
   
-  // Initialize Notifications
-  final notificationService = NotificationService();
-  await notificationService.initialize();
-  
-  // Setup Background handler
+  // Setup Background handler (foreground notification + AI warm-up run in SplashPage)
   FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
   
   runApp(
@@ -96,7 +92,7 @@ class ResQApp extends StatelessWidget {
             centerTitle: true,
           ),
         ),
-        home: const AuthWrapper(),
+        home: const SplashPage(),
       ),
     );
   }
